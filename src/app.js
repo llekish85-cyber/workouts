@@ -1,4 +1,4 @@
-import { EXERCISES, getExercise } from './exercises.js';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js';
 import { parseNumber, formatNumber, summarizeEntry } from './model.js';
 import { createStorage, pickBackend } from './storage.js';
 
@@ -159,7 +159,8 @@ function renderEditor(error = '') {
         <button class="link" data-act="add-set" data-i="${i}">${cardio ? '+ отрезок' : '+ подход'}</button>
       </div>`;
   }).join('');
-  const options = EXERCISES.map((ex) => `<option value="${esc(ex.id)}">${esc(ex.name)}</option>`).join('');
+  const options = GROUPS.map((g) => `<optgroup label="${esc(g)}">${EXERCISES.filter((ex) => ex.group === g)
+    .map((ex) => `<option value="${esc(ex.id)}">${esc(ex.name)}</option>`).join('')}</optgroup>`).join('');
   app.innerHTML = `
     <h1>${draft.id ? 'Тренировка' : 'Новая тренировка'}</h1>
     ${error ? `<div class="error">${esc(error)}</div>` : ''}

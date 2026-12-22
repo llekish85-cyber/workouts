@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EXERCISES, getExercise } from '../src/exercises.js';
+import { EXERCISES, GROUPS, getExercise } from '../src/exercises.js';
 import {
   parseNumber, formatNumber, validateWorkout, newWorkoutId,
   summarizeEntry, entryTonnage, entryMaxWeight,
@@ -14,6 +14,15 @@ test('exercise list has 16 unique items, run is cardio', () => {
   assert.equal(getExercise('run').type, 'cardio');
   assert.equal(getExercise('squat_barbell').name, 'Приседания со штангой');
   assert.equal(EXERCISES.filter((e) => e.type === 'cardio').length, 1);
+});
+
+test('every exercise belongs to one of the groups', () => {
+  assert.deepEqual(GROUPS, ['Ноги', 'Всё тело', 'Руки']);
+  for (const e of EXERCISES) assert.ok(GROUPS.includes(e.group), e.id);
+  assert.equal(getExercise('deadlift').group, 'Всё тело');
+  assert.equal(getExercise('run').group, 'Всё тело');
+  assert.equal(getExercise('squat_barbell').group, 'Ноги');
+  assert.equal(getExercise('bench_press').group, 'Руки');
 });
 
 test('unknown exercise id gives placeholder instead of crashing', () => {

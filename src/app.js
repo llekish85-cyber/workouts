@@ -1,5 +1,6 @@
 import { EXERCISES, GROUPS, getExercise } from './exercises.js';
-import { parseNumber, formatNumber, summarizeEntry } from './model.js';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate } from './model.js';
+import { TEMPLATES } from './templates.js';
 import { createStorage, pickBackend } from './storage.js';
 
 const tg = window.Telegram?.WebApp;
@@ -155,6 +156,7 @@ function renderEditor(error = '') {
       <div class="card">
         <div class="ex-head"><span>${esc(ex.name)}</span>
           <button class="danger" data-act="del-ex" data-i="${i}">Удалить</button></div>
+        ${en.hint ? `<div class="total">${esc(en.hint)}</div>` : ''}
         ${rows}
         <button class="link" data-act="add-set" data-i="${i}">${cardio ? '+ отрезок' : '+ подход'}</button>
       </div>`;
@@ -166,6 +168,9 @@ function renderEditor(error = '') {
     ${error ? `<div class="error">${esc(error)}</div>` : ''}
     <div class="card"><input type="date" id="date" value="${esc(draft.d)}" max="${todayStr()}"></div>
     ${blocks}
+    <div class="card">
+      <select id="add-tpl"><option value="">+ Занятие…</option>${TEMPLATES.map((t, k) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select>
+    </div>
     <div class="card">
       <select id="add-ex"><option value="">+ Добавить упражнение…</option>${options}</select>
     </div>
@@ -296,6 +301,11 @@ app.addEventListener('input', (e) => {
 });
 
 app.addEventListener('change', (e) => {
+  if (e.target.id === 'add-tpl' && e.target.value) {
+    const history = workouts.filter((w) => w.id !== draft.id);
+    draft.e.push(...entriesFromTemplate(TEMPLATES[Number(e.target.value)], history));
+    return renderEditor();
+  }
   if (e.target.id !== 'add-ex' || !e.target.value) return;
   draft.e.push({ x: e.target.value, s: [['', '']] });
   renderEditor();

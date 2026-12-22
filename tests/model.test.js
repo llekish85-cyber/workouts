@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { EXERCISES, GROUPS, getExercise } from '../src/exercises.js';
 import {
   parseNumber, formatNumber, validateWorkout, newWorkoutId,
-  summarizeEntry, entryTonnage, entryMaxWeight,
+  summarizeEntry, entryTonnage, entryMaxWeight, entriesFromTemplate,
 } from '../src/model.js';
+import { TEMPLATES } from '../src/templates.js';
 
 const ok = (x, s) => ({ d: '2026-12-22', e: [{ x, s }] });
 
-test('exercise list has 16 unique items, run is cardio', () => {
-  assert.equal(EXERCISES.length, 16);
-  assert.equal(new Set(EXERCISES.map((e) => e.id)).size, 16);
+test('exercise list has 17 unique items, run is cardio', () => {
+  assert.equal(EXERCISES.length, 17);
+  assert.equal(new Set(EXERCISES.map((e) => e.id)).size, 17);
   assert.equal(getExercise('run').type, 'cardio');
   assert.equal(getExercise('squat_barbell').name, 'Приседания со штангой');
   assert.equal(EXERCISES.filter((e) => e.type === 'cardio').length, 1);
@@ -89,4 +90,39 @@ test('summaries for strength and cardio', () => {
     summarizeEntry({ x: 'squat_barbell', s: [[60, 10], [70, 8], [70, 8]] }),
     '3 × до 70 кг, тоннаж 1720 кг',
   );
+});
+
+test('templates: three sessions built from known exercises', () => {
+  assert.deepEqual(TEMPLATES.map((t) => t.name), ['Занятие 1', 'Занятие 2', 'Занятие 3']);
+  assert.deepEqual(TEMPLATES.map((t) => t.items.length), [6, 6, 5]);
+  for (const t of TEMPLATES) for (const it of t.items) {
+    assert.notEqual(getExercise(it.x).name, 'Неизвестное упражнение', it.x);
+  }
+  assert.equal(getExercise('hyperextension').name, 'Гиперэкстензия');
+  assert.equal(getExercise('hyperextension').group, 'Спина / грудь');
+});
+
+const tpl = (items) => ({ name: 't', items });
+
+test('template without history: lower bound reps, empty weight, bodyweight 0', () => {
+  const r = entriesFromTemplate(tpl([
+    { x: 'squat_barbell', sets: 3, reps: [6, 10] },
+    { x: 'pull_up', sets: 5, reps: [3, 3] },
+    { x: 'run', sets: 1, reps: null },
+    { x: 'hyperextension', sets: 3, reps: null },
+  ]), []);
+  assert.deepEqual(r[0], { x: 'squat_barbell', s: [['', '6'], ['', '6'], ['', '6']], hint: 'цель: 3 × 6–10' });
+  assert.deepEqual(r[1], { x: 'pull_up', s: Array(5).fill(['0', '3']), hint: 'цель: 5 × 3' });
+  assert.deepEqual(r[2], { x: 'run', s: [['', '']], hint: null });
+  assert.deepEqual(r[3], { x: 'hyperextension', s: Array(3).fill(['0', '']), hint: null });
+});
+
+test('template takes sets from the most recent workout with that exercise', () => {
+  const history = [ // newest first, as storage.list() returns
+    { id: 'b', d: '2026-12-20', e: [{ x: 'bench_press', s: [[40, 8]] }] },
+    { id: 'a', d: '2026-12-15', e: [{ x: 'squat_barbell', s: [[62.5, 8], [60, 7]] }] },
+    { id: 'z', d: '2026-12-01', e: [{ x: 'squat_barbell', s: [[50, 10], [50, 10], [50, 10]] }] },
+  ];
+  const [sq] = entriesFromTemplate(tpl([{ x: 'squat_barbell', sets: 3, reps: [6, 10] }]), history);
+  assert.deepEqual(sq.s, [['62,5', '8'], ['60', '7'], ['60', '7']]);
 });

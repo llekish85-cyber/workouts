@@ -3,6 +3,7 @@
 // история хранит именно id. Название (name) и раздел (group) менять можно.
 // type: 'strength' — вес × повторы, 'cardio' — скорость × время.
 // group: один из GROUPS — заголовок раздела в списке выбора.
+// bodyweight: true — упражнение со своим весом, в заготовке без истории вес = 0.
 export const GROUPS = ['Ноги', 'Всё тело', 'Руки', 'Спина / грудь'];
 
 export const EXERCISES = [
@@ -21,7 +22,8 @@ export const EXERCISES = [
   { id: 'overhead_press', name: 'Жим штанги вверх', type: 'strength', group: 'Руки' },
   { id: 'db_row', name: 'Тяга гантели одной рукой', type: 'strength', group: 'Спина / грудь' },
   { id: 'seated_cable_row', name: 'Горизонтальная тяга блока', type: 'strength', group: 'Спина / грудь' },
-  { id: 'pull_up', name: 'Подтягивания', type: 'strength', group: 'Спина / грудь' },
+  { id: 'pull_up', name: 'Подтягивания', type: 'strength', group: 'Спина / грудь', bodyweight: true },
+  { id: 'hyperextension', name: 'Гиперэкстензия', type: 'strength', group: 'Спина / грудь', bodyweight: true },
 ];
 
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));

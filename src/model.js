@@ -65,3 +65,28 @@ export function summarizeEntry(entry) {
   }
   return `${entry.s.length} × до ${formatNumber(entryMaxWeight(entry))} кг, тоннаж ${formatNumber(entryTonnage(entry))} кг`;
 }
+
+function lastEntry(x, history) {
+  for (const w of history) {
+    const en = w.e.find((e) => e.x === x);
+    if (en) return en;
+  }
+  return null;
+}
+
+// Draft entries (input strings) for a template; values come from the most recent
+// workout with the same exercise. `history` is newest-first, as storage.list() returns.
+export function entriesFromTemplate(template, history) {
+  return template.items.map(({ x, sets, reps }) => {
+    const prev = lastEntry(x, history);
+    const s = Array.from({ length: sets }, (_, i) => {
+      if (prev) {
+        const [a, b] = prev.s[Math.min(i, prev.s.length - 1)];
+        return [formatNumber(a), String(b)];
+      }
+      return [getExercise(x).bodyweight ? '0' : '', reps ? String(reps[0]) : ''];
+    });
+    const range = reps && (reps[0] === reps[1] ? `${reps[0]}` : `${reps[0]}–${reps[1]}`);
+    return { x, s, hint: range ? `цель: ${sets} × ${range}` : null };
+  });
+}

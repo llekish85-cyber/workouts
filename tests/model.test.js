@@ -17,12 +17,14 @@ test('exercise list has 16 unique items, run is cardio', () => {
 });
 
 test('every exercise belongs to one of the groups', () => {
-  assert.deepEqual(GROUPS, ['Ноги', 'Всё тело', 'Руки']);
+  assert.deepEqual(GROUPS, ['Ноги', 'Всё тело', 'Руки', 'Спина / грудь']);
   for (const e of EXERCISES) assert.ok(GROUPS.includes(e.group), e.id);
   assert.equal(getExercise('deadlift').group, 'Всё тело');
   assert.equal(getExercise('run').group, 'Всё тело');
   assert.equal(getExercise('squat_barbell').group, 'Ноги');
-  assert.equal(getExercise('bench_press').group, 'Руки');
+  assert.equal(getExercise('bench_press').group, 'Спина / грудь');
+  assert.equal(getExercise('pull_up').group, 'Спина / грудь');
+  assert.equal(getExercise('overhead_press').group, 'Руки');
 });
 
 test('unknown exercise id gives placeholder instead of crashing', () => {

@@ -1,0 +1,67 @@
+import { getExercise } from './exercises.js';
+
+export const MAX_VALUE_LENGTH = 4096;
+
+export function parseNumber(str) {
+  const s = String(str ?? '').trim().replace(',', '.');
+  if (s === '') return NaN;
+  return Number(s);
+}
+
+export function formatNumber(n) {
+  return String(Math.round(n * 100) / 100).replace('.', ',');
+}
+
+const isMultiple = (v, step) => Math.abs(Math.round(v / step) - v / step) < 1e-9;
+const isPosInt = (v) => Number.isInteger(v) && v >= 1;
+
+function validateSet(type, set) {
+  if (!Array.isArray(set) || set.length !== 2) return 'Некорректный подход';
+  const [a, b] = set;
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 'Заполните все поля подходов';
+  if (type === 'cardio') {
+    if (a <= 0 || !isMultiple(a, 0.1)) return 'Скорость должна быть больше 0, шаг 0,1 км/ч';
+    if (!isPosInt(b)) return 'Время — целое число минут, не меньше 1';
+  } else {
+    if (a < 0 || !isMultiple(a, 0.5)) return 'Вес должен быть не меньше 0, шаг 0,5 кг';
+    if (!isPosInt(b)) return 'Повторы — целое число, не меньше 1';
+  }
+  return null;
+}
+
+export function validateWorkout(w) {
+  if (!w || typeof w !== 'object') return 'Некорректная тренировка';
+  if (typeof w.d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(w.d) || Number.isNaN(Date.parse(w.d))) {
+    return 'Укажите дату';
+  }
+  if (!Array.isArray(w.e) || w.e.length === 0) return 'Добавьте хотя бы одно упражнение';
+  for (const entry of w.e) {
+    if (!entry || typeof entry.x !== 'string') return 'Некорректное упражнение';
+    const ex = getExercise(entry.x);
+    if (!Array.isArray(entry.s) || entry.s.length === 0) return `${ex.name}: добавьте хотя бы один подход`;
+    for (const set of entry.s) {
+      const err = validateSet(ex.type, set);
+      if (err) return `${ex.name}: ${err}`;
+    }
+  }
+  if (JSON.stringify({ d: w.d, e: w.e }).length > MAX_VALUE_LENGTH) {
+    return 'Тренировка слишком большая для сохранения — разделите её на две';
+  }
+  return null;
+}
+
+export function newWorkoutId(now = Date.now()) {
+  return now.toString(36);
+}
+
+export const entryTonnage = (entry) => entry.s.reduce((t, [w, r]) => t + w * r, 0);
+export const entryMaxWeight = (entry) => Math.max(...entry.s.map(([w]) => w));
+
+export function summarizeEntry(entry) {
+  if (getExercise(entry.x).type === 'cardio') {
+    const min = entry.s.reduce((t, [, m]) => t + m, 0);
+    const km = entry.s.reduce((t, [v, m]) => t + (v * m) / 60, 0);
+    return `${min} мин, ≈ ${formatNumber(Math.round(km * 10) / 10)} км`;
+  }
+  return `${entry.s.length} × до ${formatNumber(entryMaxWeight(entry))} кг, тоннаж ${formatNumber(entryTonnage(entry))} кг`;
+}

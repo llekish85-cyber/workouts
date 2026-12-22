@@ -49,15 +49,41 @@ function setBackButton(handler) {
   if (handler) { tg.BackButton.onClick(handler); tg.BackButton.show(); } else tg.BackButton.hide();
 }
 
+// Protect an unfinished workout: confirm on close, no swipe-to-close while editing.
+function setEditingGuards(on) {
+  if (!inTg) return;
+  try {
+    if (tg.isVersionAtLeast('6.2')) on ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation();
+    if (tg.isVersionAtLeast('7.7')) on ? tg.disableVerticalSwipes() : tg.enableVerticalSwipes();
+  } catch { /* old client */ }
+}
+
 // ---------- state ----------
 let workouts = [];
 let draft = null;      // { id?, d, e: [{ x, s: [[str, str]] }] } — inputs kept as strings
 let snapshot = '';
 let saving = false;
 
+// Unfinished workout survives app close / reload (device-local).
+const DRAFT_KEY = 'draft_v1';
+function persistDraft() {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ draft, snapshot })); } catch { /* ignore */ }
+}
+function clearDraft() {
+  try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+}
+function loadDraft() {
+  try {
+    const v = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    return v?.draft && Array.isArray(v.draft.e) ? v : null;
+  } catch { return null; }
+}
+
 // ---------- history screen ----------
 async function showHistory() {
   draft = null;
+  clearDraft();
+  setEditingGuards(false);
   setBackButton(null);
   setMainButton('+ Новая тренировка', () => openEditor());
   app.innerHTML = '<div class="empty">Загрузка…</div>';
@@ -78,7 +104,13 @@ async function showHistory() {
     ${cards || '<div class="empty">Пока нет тренировок</div>'}
     <div class="footer">
       <button class="link" data-act="export">Экспорт</button>
-      <button class="link" data-act="import">Импорт</button>
+      <button class="link" data-act="import">Импорт файла</button>
+      <button class="link" data-act="import-text">Импорт текста</button>
+    </div>
+    <div id="import-box" class="card hidden">
+      <div class="total">Вставьте текст экспорта:</div>
+      <textarea id="import-text"></textarea>
+      <button class="link" data-act="import-text-go">Импортировать</button>
     </div>
     <div id="export-box" class="card hidden">
       <div class="total">Скопируйте текст и сохраните его, например, в «Избранное»:</div>
@@ -94,12 +126,19 @@ function openEditor(id) {
     ? { id: src.id, d: src.d, e: src.e.map((en) => ({ x: en.x, s: en.s.map(([a, b]) => [formatNumber(a), String(b)]) })) }
     : { d: todayStr(), e: [] };
   snapshot = JSON.stringify(draft);
+  startEditing();
+}
+
+function startEditing() {
+  persistDraft();
+  setEditingGuards(true);
   setBackButton(goBack);
   setMainButton('Сохранить', save);
   renderEditor();
 }
 
 function renderEditor(error = '') {
+  persistDraft();
   const blocks = draft.e.map((en, i) => {
     const ex = getExercise(en.x);
     const cardio = ex.type === 'cardio';
@@ -192,14 +231,13 @@ async function doExport() {
   box.scrollIntoView({ behavior: 'smooth' });
 }
 
-async function doImport(file) {
-  const text = await file.text();
-  if (!(await confirmMsg('Заменить все тренировки данными из файла?'))) return;
+async function doImport(text) {
+  if (!(await confirmMsg('Заменить все тренировки импортируемыми данными?'))) return;
   try {
     const n = await storage.importJson(text);
     await alertMsg(`Импортировано: ${n}`);
   } catch (err) {
-    await alertMsg(`Импорт не выполнен: ${err.message ?? err}. Данные не изменены.`);
+    await alertMsg(err.partial ? err.message : `Импорт не выполнен: ${err.message ?? err}. Данные не изменены.`);
   }
   showHistory();
 }
@@ -219,6 +257,15 @@ app.addEventListener('click', async (e) => {
     case 'del-workout': return deleteWorkout();
     case 'export': return doExport();
     case 'import': fileInput.value = ''; return fileInput.click();
+    case 'import-text': {
+      const box = document.getElementById('import-box');
+      box.classList.remove('hidden');
+      return box.querySelector('textarea').focus();
+    }
+    case 'import-text-go': {
+      const txt = document.getElementById('import-text').value.trim();
+      return txt ? doImport(txt) : alertMsg('Вставьте текст экспорта');
+    }
     case 'copy': {
       const ta = document.querySelector('#export-box textarea');
       ta.select();
@@ -243,6 +290,8 @@ app.addEventListener('input', (e) => {
   const t = e.target;
   if (t.id === 'date') draft.d = t.value;
   else if (t.dataset.k) draft.e[t.dataset.i].s[t.dataset.j][t.dataset.k] = t.value;
+  else return;
+  persistDraft();
 });
 
 app.addEventListener('change', (e) => {
@@ -253,6 +302,13 @@ app.addEventListener('change', (e) => {
   inputs[0]?.focus();
 });
 
-fileInput.addEventListener('change', () => fileInput.files[0] && doImport(fileInput.files[0]));
+fileInput.addEventListener('change', async () => fileInput.files[0] && doImport(await fileInput.files[0].text()));
 
-showHistory();
+const saved = loadDraft();
+if (saved) {
+  ({ draft, snapshot } = saved);
+  storage.list().then((l) => { workouts = l; }).catch(() => {});
+  startEditing();
+} else {
+  showHistory();
+}

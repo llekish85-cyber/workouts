@@ -104,6 +104,34 @@ test('broken import is rejected and existing data stays intact', async () => {
   assert.deepEqual(b.map, before);
 });
 
+function capped(b, cap = 1024) {
+  const set = b.setItem;
+  b.setItem = (k, v, cb) => (!b.map.has(k) && b.map.size >= cap ? cb('KEYS_TOO_MANY') : set(k, v, cb));
+  return b;
+}
+
+test('import that would exceed 1024 keys alongside old data still succeeds', async () => {
+  const src = fakeCloud();
+  for (let i = 0; i < 600; i++) src.map.set('w_new' + i, JSON.stringify(w('2026-02-01')));
+  const json = await createStorage(src).exportJson();
+  const b = capped(fakeCloud());
+  for (let i = 0; i < 600; i++) b.map.set('w_old' + i, JSON.stringify(w('2026-01-01')));
+  assert.equal(await createStorage(b).importJson(json), 600);
+  assert.equal(b.map.size, 600);
+  assert.ok([...b.map.keys()].every((k) => k.startsWith('w_new')));
+});
+
+test('failure during import write phase says data was partly changed', async () => {
+  const b = fakeCloud();
+  const s = createStorage(b);
+  await s.save(w('2026-12-01'), 'a');
+  const json = JSON.stringify({ version: 1, workouts: [{ id: 'x', ...w('2026-12-05') }, { id: 'y', ...w('2026-12-06') }] });
+  let n = 0;
+  const set = b.setItem;
+  b.setItem = (k, v, cb) => (++n === 2 ? cb('NETWORK') : set(k, v, cb));
+  await assert.rejects(s.importJson(json), (err) => err.partial === true && /прерван/.test(err.message));
+});
+
 test('localBackend works with save/list/remove', async () => {
   const data = {};
   const ls = {

@@ -106,10 +106,21 @@ export function createStorage(backend) {
       const err = validateWorkout(w);
       if (err) throw new Error(`Тренировка ${w.d}: ${err}`);
     }
-    // Write new data first, then drop leftovers — a failure midway never leaves storage empty.
-    for (const w of data.workouts) await write(w.id, w);
-    for (const k of await workoutKeys()) {
-      if (!ids.has(k.slice(PREFIX.length))) await call(backend, 'removeItem', k);
+    const leftovers = (await workoutKeys()).filter((k) => !ids.has(k.slice(PREFIX.length)));
+    const removeLeftovers = async () => {
+      for (const k of leftovers) await call(backend, 'removeItem', k);
+    };
+    // Normally write new data first, then drop leftovers, so a failure never leaves storage empty.
+    // If old + new would exceed the key limit, leftovers must go first.
+    const removeFirst = leftovers.length + ids.size > MAX_KEYS;
+    try {
+      if (removeFirst) await removeLeftovers();
+      for (const w of data.workouts) await write(w.id, w);
+      if (!removeFirst) await removeLeftovers();
+    } catch (err) {
+      const e = new Error(`Импорт прерван (${err?.message ?? err}), данные изменены частично — повторите импорт`);
+      e.partial = true;
+      throw e;
     }
     return data.workouts.length;
   }

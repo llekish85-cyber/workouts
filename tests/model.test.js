@@ -10,15 +10,15 @@ import { TEMPLATES } from '../src/templates.js';
 const ok = (x, s) => ({ d: '2026-12-22', e: [{ x, s }] });
 
 test('exercise list has 17 unique items, run is cardio', () => {
-  assert.equal(EXERCISES.length, 17);
-  assert.equal(new Set(EXERCISES.map((e) => e.id)).size, 17);
+  assert.equal(EXERCISES.length, 20);
+  assert.equal(new Set(EXERCISES.map((e) => e.id)).size, 20);
   assert.equal(getExercise('run').type, 'cardio');
   assert.equal(getExercise('squat_barbell').name, 'Приседания со штангой');
   assert.equal(EXERCISES.filter((e) => e.type === 'cardio').length, 1);
 });
 
 test('every exercise belongs to one of the groups', () => {
-  assert.deepEqual(GROUPS, ['Ноги', 'Всё тело', 'Руки', 'Спина / грудь']);
+  assert.deepEqual(GROUPS, ['Ноги', 'Всё тело', 'Руки', 'Спина / грудь', 'Гиря']);
   for (const e of EXERCISES) assert.ok(GROUPS.includes(e.group), e.id);
   assert.equal(getExercise('deadlift').group, 'Всё тело');
   assert.equal(getExercise('run').group, 'Всё тело');
@@ -26,6 +26,7 @@ test('every exercise belongs to one of the groups', () => {
   assert.equal(getExercise('bench_press').group, 'Спина / грудь');
   assert.equal(getExercise('pull_up').group, 'Спина / грудь');
   assert.equal(getExercise('overhead_press').group, 'Руки');
+  assert.deepEqual(EXERCISES.filter((e) => e.group === 'Гиря').map((e) => e.name), ['Махи гирей', 'Рывки', 'Жимы вверх']);
 });
 
 test('unknown exercise id gives placeholder instead of crashing', () => {

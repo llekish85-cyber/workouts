@@ -4,7 +4,7 @@
 // type: 'strength' — вес × повторы, 'cardio' — скорость × время.
 // group: один из GROUPS — заголовок раздела в списке выбора.
 // bodyweight: true — упражнение со своим весом, в заготовке без истории вес = 0.
-export const GROUPS = ['Ноги', 'Всё тело', 'Руки', 'Спина / грудь'];
+export const GROUPS = ['Ноги', 'Всё тело', 'Руки', 'Спина / грудь', 'Гиря'];
 
 export const EXERCISES = [
   { id: 'squat_barbell', name: 'Приседания со штангой', type: 'strength', group: 'Ноги' },
@@ -24,6 +24,9 @@ export const EXERCISES = [
   { id: 'seated_cable_row', name: 'Горизонтальная тяга блока', type: 'strength', group: 'Спина / грудь' },
   { id: 'pull_up', name: 'Подтягивания', type: 'strength', group: 'Спина / грудь', bodyweight: true },
   { id: 'hyperextension', name: 'Гиперэкстензия', type: 'strength', group: 'Спина / грудь', bodyweight: true },
+  { id: 'kb_swing', name: 'Махи гирей', type: 'strength', group: 'Гиря' },
+  { id: 'kb_snatch', name: 'Рывки', type: 'strength', group: 'Гиря' },
+  { id: 'kb_press', name: 'Жимы вверх', type: 'strength', group: 'Гиря' },
 ];
 
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));

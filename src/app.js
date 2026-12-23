@@ -1,8 +1,9 @@
 import { EXERCISES, GROUPS, getExercise } from './exercises.js';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate } from './model.js';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage } from './model.js';
 import { TEMPLATES } from './templates.js';
 import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js';
 import { lineChart } from './chart.js';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js';
 import { createStorage, pickBackend } from './storage.js';
 
 const tg = window.Telegram?.WebApp;
@@ -67,6 +68,10 @@ let draft = null;      // { id?, d, e: [{ x, s: [[str, str]] }] } — inputs kep
 let snapshot = '';
 let saving = false;
 let progressBack = () => showHistory();
+let tab = 'list';
+const now = new Date();
+let calMonth = { y: now.getFullYear(), m: now.getMonth() };
+let calSelected = null;
 
 // Unfinished workout survives app close / reload (device-local).
 const DRAFT_KEY = 'draft_v1';
@@ -97,16 +102,54 @@ async function showHistory() {
     app.innerHTML = `<div class="error">Не удалось загрузить тренировки: ${esc(err)}</div>`;
     return;
   }
-  const cards = workouts.map((w) => `
+  renderHistory();
+}
+
+const cardHtml = (w) => `
     <div class="card workout" data-id="${esc(w.id)}">
       <div class="date">${esc(formatDate(w.d))}</div>
       ${w.e.map((en) => `<div class="line"><b>${esc(getExercise(en.x).name)}</b> — ${esc(summarizeEntry(en))}</div>`).join('')}
-    </div>`).join('');
-  app.innerHTML = `
-    <h1>Тренировки</h1>
-    ${inTg ? '' : '<button class="primary" data-act="new">+ Новая тренировка</button>'}
-    ${workouts.length ? '<button class="link" data-act="progress">📈 Прогресс</button>' : ''}
-    ${cards || '<div class="empty">Пока нет тренировок</div>'}
+    </div>`;
+
+function calendarHtml() {
+  const { y, m } = calMonth;
+  const days = workoutsOnDays(workouts);
+  const today = todayStr();
+  const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
+  const count = workouts.filter((w) => w.d.startsWith(ym)).length;
+  const cells = monthGrid(y, m).flat().map((day) => {
+    if (!day) return '<span class="cal-cell empty"></span>';
+    const d = `${ym}-${String(day).padStart(2, '0')}`;
+    const cls = `cal-cell${days.has(d) ? ' has' : ''}${d === today ? ' today' : ''}${d === calSelected ? ' sel' : ''}`;
+    return days.has(d)
+      ? `<button class="${cls}" data-act="cal-day" data-d="${d}">${day}</button>`
+      : `<span class="${cls}">${day}</span>`;
+  }).join('');
+  const selected = calSelected ? workouts.filter((w) => w.d === calSelected) : [];
+  return `
+    <div class="card">
+      <div class="cal-head">
+        <button class="icon" data-act="cal-prev" aria-label="Предыдущий месяц">‹</button>
+        <span class="cal-title">${monthTitle(y, m)}</span>
+        <button class="icon" data-act="cal-next" aria-label="Следующий месяц">›</button>
+      </div>
+      <div class="cal-grid">
+        ${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => `<span class="cal-wd">${d}</span>`).join('')}
+        ${cells}
+      </div>
+      <div class="total">Тренировок в месяце: ${count}</div>
+    </div>
+    ${selected.map(cardHtml).join('')}`;
+}
+
+function renderHistory() {
+  const tabs = `
+    <div class="tabs">
+      <button data-act="tab-list" class="${tab === 'list' ? 'on' : ''}">Тренировки</button>
+      <button data-act="tab-cal" class="${tab === 'cal' ? 'on' : ''}">Календарь</button>
+    </div>`;
+  const listHtml = `
+    ${workouts.map(cardHtml).join('') || '<div class="empty">Пока нет тренировок</div>'}
     <div class="footer">
       <button class="link" data-act="export">Экспорт</button>
       <button class="link" data-act="import">Импорт файла</button>
@@ -122,6 +165,12 @@ async function showHistory() {
       <textarea readonly></textarea>
       <button class="link" data-act="copy">Скопировать</button>
     </div>`;
+  app.innerHTML = `
+    <h1>Тренировки</h1>
+    ${inTg ? '' : '<button class="primary" data-act="new">+ Новая тренировка</button>'}
+    ${workouts.length ? '<button class="link" data-act="progress">📈 Прогресс</button>' : ''}
+    ${tabs}
+    ${tab === 'cal' ? calendarHtml() : listHtml}`;
 }
 
 // ---------- editor ----------
@@ -173,7 +222,7 @@ function renderEditor(error = '') {
   app.innerHTML = `
     <h1>${draft.id ? 'Тренировка' : 'Новая тренировка'}</h1>
     ${error ? `<div class="error">${esc(error)}</div>` : ''}
-    <div class="card"><input type="date" id="date" value="${esc(draft.d)}" max="${todayStr()}"></div>
+    <div class="card date-row"><input type="date" id="date" value="${esc(draft.d)}" max="${todayStr()}"><span id="tonnage" class="tonnage"></span></div>
     ${blocks}
     <div class="card">
       <select id="add-tpl"><option value="">+ Занятие…</option>${TEMPLATES.map((t, k) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select>
@@ -184,6 +233,15 @@ function renderEditor(error = '') {
     ${inTg ? '' : '<button class="primary" data-act="save">Сохранить</button>'}
     ${draft.id ? '<div class="footer"><button class="link" data-act="repeat">↻ Повторить сегодня</button><button class="danger" data-act="del-workout">Удалить тренировку</button></div>' : ''}
     ${inTg ? '' : '<div class="footer"><button class="link" data-act="back">← Назад</button></div>'}`;
+  updateTonnage();
+}
+
+function updateTonnage() {
+  const el = document.getElementById('tonnage');
+  if (!el) return;
+  const hasStrength = draft.e.some((en) => getExercise(en.x).type !== 'cardio');
+  const t = Math.round(workoutTonnage(draftToWorkout()) * 10) / 10;
+  el.textContent = hasStrength ? `Тоннаж: ${t.toLocaleString('ru-RU')} кг` : '';
 }
 
 function draftToWorkout() {
@@ -306,6 +364,21 @@ app.addEventListener('click', async (e) => {
   const j = Number(btn.dataset.j);
   switch (btn.dataset.act) {
     case 'new': return openEditor();
+    case 'tab-list': tab = 'list'; return renderHistory();
+    case 'tab-cal': tab = 'cal'; return renderHistory();
+    case 'cal-prev':
+    case 'cal-next': {
+      const d = new Date(calMonth.y, calMonth.m + (btn.dataset.act === 'cal-next' ? 1 : -1), 1);
+      calMonth = { y: d.getFullYear(), m: d.getMonth() };
+      calSelected = null;
+      return renderHistory();
+    }
+    case 'cal-day': {
+      const ids = workoutsOnDays(workouts).get(btn.dataset.d) ?? [];
+      if (ids.length === 1) return openEditor(ids[0]);
+      calSelected = btn.dataset.d;
+      return renderHistory();
+    }
     case 'repeat': return repeatToday();
     case 'progress': return showProgressList();
     case 'prog-ex': return showProgressExercise(btn.dataset.x);
@@ -358,6 +431,7 @@ app.addEventListener('input', (e) => {
   else if (t.dataset.k) draft.e[t.dataset.i].s[t.dataset.j][t.dataset.k] = t.value;
   else return;
   persistDraft();
+  updateTonnage();
 });
 
 app.addEventListener('change', (e) => {

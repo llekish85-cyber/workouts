@@ -101,3 +101,10 @@ export function entriesFromTemplate(template, history) {
     return { x, s, hint: range ? `цель: ${sets} × ${range}` : null };
   });
 }
+
+// Total tonnage of strength exercises; incomplete sets (NaN) are skipped.
+export function workoutTonnage(workout) {
+  return workout.e
+    .filter((en) => getExercise(en.x).type !== 'cardio')
+    .reduce((t, en) => t + en.s.reduce((u, [w, r]) => (Number.isFinite(w) && Number.isFinite(r) ? u + w * r : u), 0), 0);
+}

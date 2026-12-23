@@ -1,4 +1,4 @@
-import { validateWorkout, newWorkoutId, pickWorkout } from './model.js';
+import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.23-1';
 
 const CACHE_KEY = 'cache_v1';     // last list loaded from the cloud
 const PENDING_KEY = 'pending_v1'; // { id: workout } saved without connection

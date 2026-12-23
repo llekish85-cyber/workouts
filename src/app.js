@@ -1,11 +1,12 @@
-import { EXERCISES, GROUPS, getExercise } from './exercises.js';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js';
-import { TEMPLATES } from './templates.js';
-import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js';
-import { lineChart } from './chart.js';
-import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js';
-import { createStorage, pickBackend } from './storage.js';
-import { createOfflineStore } from './offline.js';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.23-1';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.23-1';
+import { TEMPLATES } from './templates.js?v=2026.12.23-1';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.23-1';
+import { lineChart } from './chart.js?v=2026.12.23-1';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.23-1';
+import { createStorage, pickBackend } from './storage.js?v=2026.12.23-1';
+import { VERSION } from './version.js?v=2026.12.23-1';
+import { createOfflineStore } from './offline.js?v=2026.12.23-1';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);
@@ -190,26 +191,15 @@ function renderHistory() {
     </div>`;
   const listHtml = `
     ${workouts.map(cardHtml).join('') || '<div class="empty">Пока нет тренировок</div>'}
-    <div class="footer">
-      <button class="link" data-act="export">Экспорт</button>
-      <button class="link" data-act="import">Импорт файла</button>
-      <button class="link" data-act="import-text">Импорт текста</button>
-    </div>
-    <div id="import-box" class="card hidden">
-      <div class="total">Вставьте текст экспорта:</div>
-      <textarea id="import-text"></textarea>
-      <button class="link" data-act="import-text-go">Импортировать</button>
-    </div>
-    <div id="export-box" class="card hidden">
-      <div class="total">Скопируйте текст и сохраните его, например, в «Избранное»:</div>
-      <textarea readonly></textarea>
-      <button class="link" data-act="copy">Скопировать</button>
-    </div>`;
+`;
   app.innerHTML = `
     <h1>Тренировки</h1>
     ${offline ? '<div class="offline">Нет связи — показаны сохранённые данные</div>' : ''}
     ${inTg ? '' : '<button class="primary" data-act="new">+ Новая тренировка</button>'}
-    ${workouts.length ? '<button class="link" data-act="progress">📈 Прогресс</button>' : ''}
+    <div class="top-links">
+      ${workouts.length ? '<button class="link" data-act="progress">📈 Прогресс</button>' : ''}
+      <button class="link" data-act="settings">⚙️ Настройки</button>
+    </div>
     ${tabs}
     ${tab === 'cal' ? calendarHtml() : listHtml}`;
 }
@@ -410,6 +400,36 @@ function showProgressExercise(x) {
   progressBack = showProgressList;
 }
 
+// ---------- settings ----------
+function showSettings() {
+  onHistory = false;
+  setBackButton(showHistory);
+  setMainButton(null);
+  app.innerHTML = `
+    <h1>Настройки</h1>
+    <div class="card">
+      <div class="chart-title">Резервная копия</div>
+      <div class="total">Экспорт сохраняет все тренировки в файл, импорт заменяет ими текущие.</div>
+      <div class="footer">
+        <button class="link" data-act="export">Экспорт</button>
+        <button class="link" data-act="import">Импорт файла</button>
+        <button class="link" data-act="import-text">Импорт текста</button>
+      </div>
+    </div>
+    <div id="import-box" class="card hidden">
+      <div class="total">Вставьте текст экспорта:</div>
+      <textarea id="import-text"></textarea>
+      <button class="link" data-act="import-text-go">Импортировать</button>
+    </div>
+    <div id="export-box" class="card hidden">
+      <div class="total">Скопируйте текст и сохраните его, например, в «Избранное»:</div>
+      <textarea readonly></textarea>
+      <button class="link" data-act="copy">Скопировать</button>
+    </div>
+    <div class="version">Версия ${esc(VERSION)}</div>
+    ${inTg ? '' : '<div class="footer"><button class="link" data-act="back-home">← Назад</button></div>'}`;
+}
+
 // ---------- export / import ----------
 async function doExport() {
   // Export the copy already loaded (works without connection too).
@@ -456,6 +476,8 @@ app.addEventListener('click', async (e) => {
   const j = Number(btn.dataset.j);
   switch (btn.dataset.act) {
     case 'new': return openEditor();
+    case 'settings': return showSettings();
+    case 'back-home': return showHistory();
     case 'fb-feel': {
       const f = Number(btn.dataset.f);
       fb.f = fb.f === f ? 0 : f;

@@ -1,4 +1,4 @@
-import { formatNumber } from './model.js';
+import { formatNumber } from './model.js?v=2026.12.23-1';
 
 // Single-series line chart as an SVG string. Points: [{ d: 'YYYY-MM-DD', v: number }], oldest first.
 // Each point carries data-label for the tap readout; hit area is a wide transparent stroke.

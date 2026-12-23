@@ -66,7 +66,7 @@ export function summarizeEntry(entry) {
   return `${entry.s.length} × до ${formatNumber(entryMaxWeight(entry))} кг, тоннаж ${formatNumber(entryTonnage(entry))} кг`;
 }
 
-function lastEntry(x, history) {
+export function lastEntry(x, history) {
   for (const w of history) {
     const en = w.e.find((e) => e.x === x);
     if (en) return en;

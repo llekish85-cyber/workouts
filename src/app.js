@@ -1,6 +1,8 @@
 import { EXERCISES, GROUPS, getExercise } from './exercises.js';
 import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate } from './model.js';
 import { TEMPLATES } from './templates.js';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js';
+import { lineChart } from './chart.js';
 import { createStorage, pickBackend } from './storage.js';
 
 const tg = window.Telegram?.WebApp;
@@ -64,6 +66,7 @@ let workouts = [];
 let draft = null;      // { id?, d, e: [{ x, s: [[str, str]] }] } — inputs kept as strings
 let snapshot = '';
 let saving = false;
+let progressBack = () => showHistory();
 
 // Unfinished workout survives app close / reload (device-local).
 const DRAFT_KEY = 'draft_v1';
@@ -102,6 +105,7 @@ async function showHistory() {
   app.innerHTML = `
     <h1>Тренировки</h1>
     ${inTg ? '' : '<button class="primary" data-act="new">+ Новая тренировка</button>'}
+    ${workouts.length ? '<button class="link" data-act="progress">📈 Прогресс</button>' : ''}
     ${cards || '<div class="empty">Пока нет тренировок</div>'}
     <div class="footer">
       <button class="link" data-act="export">Экспорт</button>
@@ -140,6 +144,8 @@ function startEditing() {
 
 function renderEditor(error = '') {
   persistDraft();
+  const history = historyFor(workouts, draft.d, draft.id);
+  const showPrev = draft.d === todayStr();
   const blocks = draft.e.map((en, i) => {
     const ex = getExercise(en.x);
     const cardio = ex.type === 'cardio';
@@ -157,6 +163,7 @@ function renderEditor(error = '') {
         <div class="ex-head"><span>${esc(ex.name)}</span>
           <button class="danger" data-act="del-ex" data-i="${i}">Удалить</button></div>
         ${en.hint ? `<div class="total">${esc(en.hint)}</div>` : ''}
+        ${showPrev && prevHint(en.x, history) ? `<div class="total">${esc(prevHint(en.x, history))}</div>` : ''}
         ${rows}
         <button class="link" data-act="add-set" data-i="${i}">${cardio ? '+ отрезок' : '+ подход'}</button>
       </div>`;
@@ -175,7 +182,7 @@ function renderEditor(error = '') {
       <select id="add-ex"><option value="">+ Добавить упражнение…</option>${options}</select>
     </div>
     ${inTg ? '' : '<button class="primary" data-act="save">Сохранить</button>'}
-    ${draft.id ? '<div class="footer"><button class="danger" data-act="del-workout">Удалить тренировку</button></div>' : ''}
+    ${draft.id ? '<div class="footer"><button class="link" data-act="repeat">↻ Повторить сегодня</button><button class="danger" data-act="del-workout">Удалить тренировку</button></div>' : ''}
     ${inTg ? '' : '<div class="footer"><button class="link" data-act="back">← Назад</button></div>'}`;
 }
 
@@ -188,8 +195,11 @@ async function save() {
   saving = true;
   if (inTg) tg.MainButton.showProgress();
   try {
-    await storage.save(draftToWorkout(), draft.id);
+    const workout = draftToWorkout();
+    const records = findRecords(workout, historyFor(workouts, workout.d, draft.id));
+    await storage.save(workout, draft.id);
     await showHistory();
+    if (records.length) await alertMsg(`🏆 Новый рекорд!\n${records.map((r) => r.text).join('\n')}`.slice(0, 250));
   } catch (err) {
     renderEditor(err.message ?? String(err));
     window.scrollTo(0, 0);
@@ -212,6 +222,44 @@ async function deleteWorkout() {
   } catch (err) {
     renderEditor(`Не удалось удалить: ${err}`);
   }
+}
+
+function repeatToday() {
+  draft = { d: todayStr(), e: draft.e.map((en) => ({ x: en.x, s: en.s.map((set) => [...set]) })) };
+  snapshot = '';
+  startEditing();
+}
+
+// ---------- progress ----------
+function showProgressList() {
+  setEditingGuards(false);
+  setBackButton(showHistory);
+  setMainButton(null);
+  const ids = new Set(exercisesWithData(workouts));
+  const groups = GROUPS.map((g) => {
+    const items = EXERCISES.filter((ex) => ex.group === g && ids.has(ex.id));
+    return items.length ? `<div class="group-title">${esc(g)}</div>` +
+      items.map((ex) => `<button class="ex-link" data-act="prog-ex" data-x="${esc(ex.id)}">${esc(ex.name)}</button>`).join('') : '';
+  }).join('');
+  app.innerHTML = `
+    <h1>Прогресс</h1>
+    <div class="card">${groups || '<div class="empty">Пока нет данных</div>'}</div>
+    ${inTg ? '' : '<div class="footer"><button class="link" data-act="back">← Назад</button></div>'}`;
+  progressBack = showHistory;
+}
+
+function showProgressExercise(x) {
+  setBackButton(showProgressList);
+  const { charts, record } = exerciseSeries(x, workouts);
+  const unitOf = (title) => (title.split(', ')[1] ?? '');
+  app.innerHTML = `
+    <h1>${esc(getExercise(x).name)}</h1>
+    <div class="card">
+      ${charts.map((c) => `<div class="chart-title">${esc(c.title)}</div>${lineChart(c.points, unitOf(c.title))}<div class="chart-label"></div>`).join('')}
+      ${record ? `<div class="record">🏆 ${esc(record)}</div>` : ''}
+    </div>
+    ${inTg ? '' : '<div class="footer"><button class="link" data-act="back">← Назад</button></div>'}`;
+  progressBack = showProgressList;
 }
 
 // ---------- export / import ----------
@@ -258,8 +306,11 @@ app.addEventListener('click', async (e) => {
   const j = Number(btn.dataset.j);
   switch (btn.dataset.act) {
     case 'new': return openEditor();
+    case 'repeat': return repeatToday();
+    case 'progress': return showProgressList();
+    case 'prog-ex': return showProgressExercise(btn.dataset.x);
     case 'save': return save();
-    case 'back': return goBack();
+    case 'back': return draft ? goBack() : progressBack();
     case 'del-workout': return deleteWorkout();
     case 'export': return doExport();
     case 'import': fileInput.value = ''; return fileInput.click();
@@ -292,6 +343,15 @@ app.addEventListener('click', async (e) => {
   }
 });
 
+app.addEventListener('click', (e) => {
+  const pt = e.target.closest('circle.pt');
+  if (!pt) return;
+  const svg = pt.closest('svg');
+  svg.querySelectorAll('circle.pt.on').forEach((c) => c.classList.remove('on'));
+  pt.classList.add('on');
+  svg.nextElementSibling.textContent = pt.dataset.label;
+});
+
 app.addEventListener('input', (e) => {
   const t = e.target;
   if (t.id === 'date') draft.d = t.value;
@@ -301,8 +361,9 @@ app.addEventListener('input', (e) => {
 });
 
 app.addEventListener('change', (e) => {
+  if (e.target.id === 'date') return renderEditor();
   if (e.target.id === 'add-tpl' && e.target.value) {
-    const history = workouts.filter((w) => w.id !== draft.id);
+    const history = historyFor(workouts, draft.d, draft.id);
     draft.e.push(...entriesFromTemplate(TEMPLATES[Number(e.target.value)], history));
     return renderEditor();
   }

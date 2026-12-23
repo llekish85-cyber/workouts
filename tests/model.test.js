@@ -88,8 +88,11 @@ test('summaries for strength and cardio', () => {
   assert.equal(summarizeEntry({ x: 'run', s: [[6, 5], [10, 20]] }), '25 мин, ≈ 3,8 км');
   assert.equal(
     summarizeEntry({ x: 'squat_barbell', s: [[60, 10], [70, 8], [70, 8]] }),
-    '3 × до 70 кг, тоннаж 1720 кг',
+    '60 кг: 1 × 10, 70 кг: 2 × 8',
   );
+  assert.equal(summarizeEntry({ x: 'pull_up', s: Array(5).fill([0, 3]) }), '5 × 3');
+  assert.equal(summarizeEntry({ x: 'squat_barbell', s: [[60, 8], [60, 7], [60, 7]] }), '60 кг: 1 × 8, 2 × 7');
+  assert.equal(summarizeEntry({ x: 'squat_barbell', s: [[40, 8], [40, 8], [40, 8]] }), '40 кг: 3 × 8');
 });
 
 test('templates: three sessions built from known exercises', () => {

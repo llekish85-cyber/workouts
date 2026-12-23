@@ -63,7 +63,18 @@ export function summarizeEntry(entry) {
     const km = entry.s.reduce((t, [v, m]) => t + (v * m) / 60, 0);
     return `${min} мин, ≈ ${formatNumber(Math.round(km * 10) / 10)} км`;
   }
-  return `${entry.s.length} × до ${formatNumber(entryMaxWeight(entry))} кг, тоннаж ${formatNumber(entryTonnage(entry))} кг`;
+  // Consecutive sets grouped by weight, then by reps: "62,5 кг: 1 × 8, 60 кг: 2 × 7".
+  const groups = [];
+  for (const [w, r] of entry.s) {
+    let g = groups[groups.length - 1];
+    if (!g || g.w !== w) groups.push(g = { w, runs: [] });
+    const run = g.runs[g.runs.length - 1];
+    if (run && run.r === r) run.n++; else g.runs.push({ r, n: 1 });
+  }
+  return groups.map(({ w, runs }) => {
+    const sets = runs.map(({ r, n }) => `${n} × ${r}`).join(', ');
+    return w > 0 ? `${formatNumber(w)} кг: ${sets}` : sets;
+  }).join(', ');
 }
 
 export function lastEntry(x, history) {

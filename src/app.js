@@ -5,10 +5,14 @@ import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } 
 import { lineChart } from './chart.js';
 import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js';
 import { createStorage, pickBackend } from './storage.js';
+import { createOfflineStore } from './offline.js';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);
 const storage = createStorage(pickBackend());
+const store = createOfflineStore(storage);
+let offline = false;
+let onHistory = false;
 const app = document.getElementById('app');
 const fileInput = document.getElementById('import-file');
 
@@ -96,14 +100,40 @@ async function showHistory() {
   setBackButton(null);
   setMainButton('+ Новая тренировка', () => openEditor());
   app.innerHTML = '<div class="empty">Загрузка…</div>';
-  try {
-    workouts = await storage.list();
-  } catch (err) {
-    app.innerHTML = `<div class="error">Не удалось загрузить тренировки: ${esc(err)}</div>`;
-    return;
-  }
+  onHistory = true;
+  ({ workouts, offline } = await store.list());
+  if (!onHistory) return; // user moved on while loading
   renderHistory();
+  trySync();
 }
+
+// ---------- sending workouts saved without connection ----------
+let syncing = false;
+let syncAgain = false;
+async function trySync() {
+  if (syncing) { syncAgain = true; return; }
+  if (!store.pendingCount() && !(offline && onHistory)) return;
+  syncing = true;
+  try {
+    do {
+      syncAgain = false;
+      const before = store.pendingCount();
+      const left = before ? await store.sync() : 0;
+      if (onHistory && (left < before || offline)) {
+        const r = await store.list();
+        // Re-render only when something changed, so an open form isn't reset every 30 s.
+        if (onHistory && (left < before || !r.offline)) {
+          ({ workouts, offline } = r);
+          renderHistory();
+        }
+      }
+    } while (syncAgain);
+  } finally {
+    syncing = false;
+  }
+}
+window.addEventListener('online', trySync);
+setInterval(trySync, 30000);
 
 const fmtKg = (t) => `${(Math.round(t * 10) / 10).toLocaleString('ru-RU')} кг`;
 
@@ -115,7 +145,7 @@ function cardHtml(w) {
     : '';
   return `
     <div class="card workout" data-id="${esc(w.id)}">
-      <div class="date"><span>${esc(formatDate(w.d))}</span>${ton > 0 ? `<span class="card-ton">${fmtKg(ton)}</span>` : ''}</div>
+      <div class="date"><span>${esc(formatDate(w.d))}${w.pending ? ' <span class="pending" title="Сохранено на телефоне, отправится при появлении интернета">⏳ не отправлено</span>' : ''}</span>${ton > 0 ? `<span class="card-ton">${fmtKg(ton)}</span>` : ''}</div>
       ${w.e.map((en) => `<div class="line"><b>${esc(getExercise(en.x).name)}</b> — ${esc(summarizeEntry(en))}</div>`).join('')}
       ${fb}
     </div>`;
@@ -177,6 +207,7 @@ function renderHistory() {
     </div>`;
   app.innerHTML = `
     <h1>Тренировки</h1>
+    ${offline ? '<div class="offline">Нет связи — показаны сохранённые данные</div>' : ''}
     ${inTg ? '' : '<button class="primary" data-act="new">+ Новая тренировка</button>'}
     ${workouts.length ? '<button class="link" data-act="progress">📈 Прогресс</button>' : ''}
     ${tabs}
@@ -194,6 +225,7 @@ function openEditor(id) {
 }
 
 function startEditing() {
+  onHistory = false;
   persistDraft();
   setEditingGuards(true);
   setBackButton(goBack);
@@ -265,8 +297,8 @@ async function save() {
   try {
     const workout = draftToWorkout();
     const records = findRecords(workout, historyFor(workouts, workout.d, draft.id));
-    const id = await storage.save(workout, draft.id);
-    showFeedback(id, workout, records);
+    const { id, queued } = await store.save(workout, draft.id);
+    showFeedback(id, workout, records, queued);
   } catch (err) {
     renderEditor(err.message ?? String(err));
     window.scrollTo(0, 0);
@@ -284,7 +316,7 @@ async function goBack() {
 async function deleteWorkout() {
   if (!(await confirmMsg('Удалить эту тренировку?'))) return;
   try {
-    await storage.remove(draft.id);
+    await store.remove(draft.id);
     showHistory();
   } catch (err) {
     renderEditor(`Не удалось удалить: ${err}`);
@@ -300,11 +332,12 @@ function repeatToday() {
 // ---------- after save: feeling + comment ----------
 let fb = null; // { id, workout, records, f, c }
 
-function showFeedback(id, workout, records) {
+function showFeedback(id, workout, records, queued) {
+  onHistory = false;
   draft = null;
   clearDraft();
   setEditingGuards(false);
-  fb = { id, workout, records, f: workout.f ?? 0, c: workout.c ?? '' };
+  fb = { id, workout, records, queued, f: workout.f ?? 0, c: workout.c ?? '' };
   setBackButton(showHistory);
   setMainButton('Готово', feedbackDone);
   renderFeedback();
@@ -313,6 +346,7 @@ function showFeedback(id, workout, records) {
 function renderFeedback(error = '') {
   app.innerHTML = `
     <h1>Тренировка сохранена</h1>
+    ${fb.queued ? '<div class="offline">⏳ Нет связи — тренировка сохранена на телефоне и отправится, когда появится интернет</div>' : ''}
     ${fb.records.length ? `<div class="card record-card">🏆 Новый рекорд!${fb.records.map((r) => `<div>${esc(r.text)}</div>`).join('')}</div>` : ''}
     ${error ? `<div class="error">${esc(error)}</div>` : ''}
     <div class="card">
@@ -332,7 +366,7 @@ async function feedbackDone() {
   saving = true;
   if (inTg) tg.MainButton.showProgress();
   try {
-    await storage.save({ ...fb.workout, f: fb.f || undefined, c: fb.c.trim() || undefined }, fb.id);
+    await store.save({ ...fb.workout, f: fb.f || undefined, c: fb.c.trim() || undefined }, fb.id);
     await showHistory();
   } catch (err) {
     renderFeedback(err.message ?? String(err));
@@ -344,6 +378,7 @@ async function feedbackDone() {
 
 // ---------- progress ----------
 function showProgressList() {
+  onHistory = false;
   setEditingGuards(false);
   setBackButton(showHistory);
   setMainButton(null);
@@ -361,6 +396,7 @@ function showProgressList() {
 }
 
 function showProgressExercise(x) {
+  onHistory = false;
   setBackButton(showProgressList);
   const { charts, record } = exerciseSeries(x, workouts);
   const unitOf = (title) => (title.split(', ')[1] ?? '');
@@ -376,7 +412,8 @@ function showProgressExercise(x) {
 
 // ---------- export / import ----------
 async function doExport() {
-  const json = await storage.exportJson();
+  // Export the copy already loaded (works without connection too).
+  const json = JSON.stringify({ version: 1, workouts: workouts.map(({ pending, ...w }) => w) });
   const name = `workouts-${todayStr()}.json`;
   const file = new File([json], name, { type: 'application/json' });
   if (navigator.canShare?.({ files: [file] })) {
@@ -398,6 +435,7 @@ async function doExport() {
 }
 
 async function doImport(text) {
+  if (offline) return alertMsg('Импорт доступен только с интернетом');
   if (!(await confirmMsg('Заменить все тренировки импортируемыми данными?'))) return;
   try {
     const n = await storage.importJson(text);
@@ -516,7 +554,7 @@ fileInput.addEventListener('change', async () => fileInput.files[0] && doImport(
 const saved = loadDraft();
 if (saved) {
   ({ draft, snapshot } = saved);
-  storage.list().then((l) => { workouts = l; }).catch(() => {});
+  store.list().then((r) => { ({ workouts, offline } = r); trySync(); });
   startEditing();
 } else {
   showHistory();

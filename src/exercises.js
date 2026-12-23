@@ -25,8 +25,8 @@ export const EXERCISES = [
   { id: 'pull_up', name: 'Подтягивания', type: 'strength', group: 'Спина / грудь', bodyweight: true },
   { id: 'hyperextension', name: 'Гиперэкстензия', type: 'strength', group: 'Спина / грудь', bodyweight: true },
   { id: 'kb_swing', name: 'Махи гирей', type: 'strength', group: 'Гиря' },
-  { id: 'kb_snatch', name: 'Рывки', type: 'strength', group: 'Гиря' },
-  { id: 'kb_press', name: 'Жимы вверх', type: 'strength', group: 'Гиря' },
+  { id: 'kb_snatch', name: 'Рывки гирей', type: 'strength', group: 'Гиря' },
+  { id: 'kb_press', name: 'Жим гири вверх', type: 'strength', group: 'Гиря' },
 ];
 
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));

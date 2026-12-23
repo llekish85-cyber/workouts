@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EXERCISES, GROUPS, getExercise } from '../src/exercises.js';
 import {
   parseNumber, formatNumber, validateWorkout, newWorkoutId,
-  summarizeEntry, entryTonnage, entryMaxWeight, entriesFromTemplate,
+  summarizeEntry, entryTonnage, entryMaxWeight, entriesFromTemplate, FEELINGS,
 } from '../src/model.js';
 import { TEMPLATES } from '../src/templates.js';
 
@@ -26,7 +26,7 @@ test('every exercise belongs to one of the groups', () => {
   assert.equal(getExercise('bench_press').group, 'Спина / грудь');
   assert.equal(getExercise('pull_up').group, 'Спина / грудь');
   assert.equal(getExercise('overhead_press').group, 'Руки');
-  assert.deepEqual(EXERCISES.filter((e) => e.group === 'Гиря').map((e) => e.name), ['Махи гирей', 'Рывки', 'Жимы вверх']);
+  assert.deepEqual(EXERCISES.filter((e) => e.group === 'Гиря').map((e) => e.name), ['Махи гирей', 'Рывки гирей', 'Жим гири вверх']);
 });
 
 test('unknown exercise id gives placeholder instead of crashing', () => {
@@ -129,4 +129,15 @@ test('template takes sets from the most recent workout with that exercise', () =
   ];
   const [sq] = entriesFromTemplate(tpl([{ x: 'squat_barbell', sets: 3, reps: [6, 10] }]), history);
   assert.deepEqual(sq.s, [['62,5', '8'], ['60', '7'], ['60', '7']]);
+});
+
+test('feeling and comment are optional and validated', () => {
+  assert.deepEqual(FEELINGS.map((f) => f.name), ['Отличное', 'Нормальное', 'Усталость', 'Сильная усталость']);
+  const base = ok('squat_barbell', [[60, 10]]);
+  assert.equal(validateWorkout({ ...base, f: 3, c: 'Тяжело далась тяга' }), null);
+  assert.equal(validateWorkout({ ...base, c: '' }), null);
+  assert.equal(typeof validateWorkout({ ...base, f: 5 }), 'string');
+  assert.equal(typeof validateWorkout({ ...base, f: 0 }), 'string');
+  assert.equal(typeof validateWorkout({ ...base, c: 'x'.repeat(501) }), 'string');
+  assert.equal(typeof validateWorkout({ ...base, c: 42 }), 'string');
 });

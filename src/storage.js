@@ -1,4 +1,4 @@
-import { validateWorkout, newWorkoutId } from './model.js';
+import { validateWorkout, newWorkoutId, pickWorkout } from './model.js';
 
 const PREFIX = 'w_';
 const MAX_KEYS = 1024;
@@ -51,7 +51,7 @@ export function createStorage(backend) {
         try {
           const w = JSON.parse(v);
           if (w && typeof w.d === 'string' && Array.isArray(w.e)) {
-            out.push({ id: k.slice(PREFIX.length), d: w.d, e: w.e });
+            out.push({ id: k.slice(PREFIX.length), ...pickWorkout(w) });
           }
         } catch { /* skip broken value */ }
       }
@@ -61,7 +61,7 @@ export function createStorage(backend) {
 
   async function write(id, w) {
     try {
-      await call(backend, 'setItem', PREFIX + id, JSON.stringify({ d: w.d, e: w.e }));
+      await call(backend, 'setItem', PREFIX + id, JSON.stringify(pickWorkout(w)));
     } catch (err) {
       throw new Error(`Не удалось сохранить: ${err}`);
     }

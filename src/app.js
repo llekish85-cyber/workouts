@@ -1,5 +1,5 @@
 import { EXERCISES, GROUPS, getExercise } from './exercises.js';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage } from './model.js';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js';
 import { TEMPLATES } from './templates.js';
 import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js';
 import { lineChart } from './chart.js';
@@ -105,11 +105,21 @@ async function showHistory() {
   renderHistory();
 }
 
-const cardHtml = (w) => `
+const fmtKg = (t) => `${(Math.round(t * 10) / 10).toLocaleString('ru-RU')} кг`;
+
+function cardHtml(w) {
+  const ton = workoutTonnage(w);
+  const feel = w.f ? FEELINGS[w.f - 1] : null;
+  const fb = feel || w.c
+    ? `<div class="line fb">${feel ? `${feel.emoji} ${esc(feel.name)}` : ''}${feel && w.c ? ' — ' : ''}${w.c ? esc(w.c) : ''}</div>`
+    : '';
+  return `
     <div class="card workout" data-id="${esc(w.id)}">
-      <div class="date">${esc(formatDate(w.d))}</div>
+      <div class="date"><span>${esc(formatDate(w.d))}</span>${ton > 0 ? `<span class="card-ton">${fmtKg(ton)}</span>` : ''}</div>
       ${w.e.map((en) => `<div class="line"><b>${esc(getExercise(en.x).name)}</b> — ${esc(summarizeEntry(en))}</div>`).join('')}
+      ${fb}
     </div>`;
+}
 
 function calendarHtml() {
   const { y, m } = calMonth;
@@ -177,7 +187,7 @@ function renderHistory() {
 function openEditor(id) {
   const src = id ? workouts.find((w) => w.id === id) : null;
   draft = src
-    ? { id: src.id, d: src.d, e: src.e.map((en) => ({ x: en.x, s: en.s.map(([a, b]) => [formatNumber(a), String(b)]) })) }
+    ? { id: src.id, d: src.d, f: src.f, c: src.c, e: src.e.map((en) => ({ x: en.x, s: en.s.map(([a, b]) => [formatNumber(a), String(b)]) })) }
     : { d: todayStr(), e: [] };
   snapshot = JSON.stringify(draft);
   startEditing();
@@ -245,7 +255,7 @@ function updateTonnage() {
 }
 
 function draftToWorkout() {
-  return { d: draft.d, e: draft.e.map((en) => ({ x: en.x, s: en.s.map(([a, b]) => [parseNumber(a), parseNumber(b)]) })) };
+  return { d: draft.d, f: draft.f, c: draft.c, e: draft.e.map((en) => ({ x: en.x, s: en.s.map(([a, b]) => [parseNumber(a), parseNumber(b)]) })) };
 }
 
 async function save() {
@@ -255,9 +265,8 @@ async function save() {
   try {
     const workout = draftToWorkout();
     const records = findRecords(workout, historyFor(workouts, workout.d, draft.id));
-    await storage.save(workout, draft.id);
-    await showHistory();
-    if (records.length) await alertMsg(`🏆 Новый рекорд!\n${records.map((r) => r.text).join('\n')}`.slice(0, 250));
+    const id = await storage.save(workout, draft.id);
+    showFeedback(id, workout, records);
   } catch (err) {
     renderEditor(err.message ?? String(err));
     window.scrollTo(0, 0);
@@ -286,6 +295,51 @@ function repeatToday() {
   draft = { d: todayStr(), e: draft.e.map((en) => ({ x: en.x, s: en.s.map((set) => [...set]) })) };
   snapshot = '';
   startEditing();
+}
+
+// ---------- after save: feeling + comment ----------
+let fb = null; // { id, workout, records, f, c }
+
+function showFeedback(id, workout, records) {
+  draft = null;
+  clearDraft();
+  setEditingGuards(false);
+  fb = { id, workout, records, f: workout.f ?? 0, c: workout.c ?? '' };
+  setBackButton(showHistory);
+  setMainButton('Готово', feedbackDone);
+  renderFeedback();
+}
+
+function renderFeedback(error = '') {
+  app.innerHTML = `
+    <h1>Тренировка сохранена</h1>
+    ${fb.records.length ? `<div class="card record-card">🏆 Новый рекорд!${fb.records.map((r) => `<div>${esc(r.text)}</div>`).join('')}</div>` : ''}
+    ${error ? `<div class="error">${esc(error)}</div>` : ''}
+    <div class="card">
+      <div class="chart-title">Самочувствие после тренировки</div>
+      <div class="feel-grid">
+        ${FEELINGS.map((f, i) => `<button class="feel${fb.f === i + 1 ? ' on' : ''}" data-act="fb-feel" data-f="${i + 1}">${f.emoji} ${esc(f.name)}</button>`).join('')}
+      </div>
+      <div class="chart-title">Комментарий</div>
+      <textarea id="fb-comment" class="comment" maxlength="${MAX_COMMENT_LENGTH}" placeholder="Как прошло, что заметила…">${esc(fb.c)}</textarea>
+    </div>
+    ${inTg ? '' : '<button class="primary" data-act="fb-done">Готово</button>'}
+    <div class="footer"><button class="link" data-act="fb-skip">Пропустить</button></div>`;
+}
+
+async function feedbackDone() {
+  if (saving) return;
+  saving = true;
+  if (inTg) tg.MainButton.showProgress();
+  try {
+    await storage.save({ ...fb.workout, f: fb.f || undefined, c: fb.c.trim() || undefined }, fb.id);
+    await showHistory();
+  } catch (err) {
+    renderFeedback(err.message ?? String(err));
+  } finally {
+    saving = false;
+    if (inTg) tg.MainButton.hideProgress();
+  }
 }
 
 // ---------- progress ----------
@@ -364,6 +418,14 @@ app.addEventListener('click', async (e) => {
   const j = Number(btn.dataset.j);
   switch (btn.dataset.act) {
     case 'new': return openEditor();
+    case 'fb-feel': {
+      const f = Number(btn.dataset.f);
+      fb.f = fb.f === f ? 0 : f;
+      app.querySelectorAll('[data-act=fb-feel]').forEach((b) => b.classList.toggle('on', Number(b.dataset.f) === fb.f));
+      return;
+    }
+    case 'fb-done': return feedbackDone();
+    case 'fb-skip': return showHistory();
     case 'tab-list': tab = 'list'; return renderHistory();
     case 'tab-cal': tab = 'cal'; return renderHistory();
     case 'cal-prev':
@@ -428,6 +490,7 @@ app.addEventListener('click', (e) => {
 app.addEventListener('input', (e) => {
   const t = e.target;
   if (t.id === 'date') draft.d = t.value;
+  else if (t.id === 'fb-comment') { fb.c = t.value; return; }
   else if (t.dataset.k) draft.e[t.dataset.i].s[t.dataset.j][t.dataset.k] = t.value;
   else return;
   persistDraft();

@@ -149,3 +149,20 @@ test('localBackend works with save/list/remove', async () => {
   assert.equal((await s.list()).length, 0);
   assert.equal(data.unrelated, 'x');
 });
+
+test('feeling and comment survive save, list, export and import', async () => {
+  const s1 = createStorage(fakeCloud());
+  await s1.save({ ...w('2026-12-01'), f: 2, c: 'норм' }, 'a');
+  const [got] = await s1.list();
+  assert.equal(got.f, 2);
+  assert.equal(got.c, 'норм');
+  const s2 = createStorage(fakeCloud());
+  await s2.importJson(await s1.exportJson());
+  assert.deepEqual(await s2.list(), await s1.list());
+});
+
+test('workout without feeling has no f/c keys stored', async () => {
+  const b = fakeCloud();
+  await createStorage(b).save(w('2026-12-01'), 'a');
+  assert.deepEqual(Object.keys(JSON.parse(b.map.get('w_a'))), ['d', 'e']);
+});

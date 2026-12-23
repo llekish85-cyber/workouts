@@ -1,6 +1,23 @@
 import { getExercise } from './exercises.js';
 
 export const MAX_VALUE_LENGTH = 4096;
+export const MAX_COMMENT_LENGTH = 500;
+
+// Feeling after workout, stored as f = index + 1.
+export const FEELINGS = [
+  { emoji: '💪', name: 'Отличное' },
+  { emoji: '🙂', name: 'Нормальное' },
+  { emoji: '😮‍💨', name: 'Усталость' },
+  { emoji: '🥵', name: 'Сильная усталость' },
+];
+
+// Storable shape: only known fields; f/c omitted when empty.
+export function pickWorkout(w) {
+  const out = { d: w.d, e: w.e };
+  if (w.f) out.f = w.f;
+  if (w.c) out.c = w.c;
+  return out;
+}
 
 export function parseNumber(str) {
   const s = String(str ?? '').trim().replace(',', '.');
@@ -44,7 +61,13 @@ export function validateWorkout(w) {
       if (err) return `${ex.name}: ${err}`;
     }
   }
-  if (JSON.stringify({ d: w.d, e: w.e }).length > MAX_VALUE_LENGTH) {
+  if (w.f !== undefined && !(Number.isInteger(w.f) && w.f >= 1 && w.f <= FEELINGS.length)) {
+    return 'Некорректное самочувствие';
+  }
+  if (w.c !== undefined && (typeof w.c !== 'string' || w.c.length > MAX_COMMENT_LENGTH)) {
+    return `Комментарий — не длиннее ${MAX_COMMENT_LENGTH} символов`;
+  }
+  if (JSON.stringify(pickWorkout(w)).length > MAX_VALUE_LENGTH) {
     return 'Тренировка слишком большая для сохранения — разделите её на две';
   }
   return null;

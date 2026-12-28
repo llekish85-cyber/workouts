@@ -1,14 +1,14 @@
-import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-4';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-4';
-import { TEMPLATES } from './templates.js?v=2026.12.28-4';
-import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.28-4';
-import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf } from './programs.js?v=2026.12.28-4';
-import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-4';
-import { lineChart } from './chart.js?v=2026.12.28-4';
-import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-4';
-import { createStorage, pickBackend } from './storage.js?v=2026.12.28-4';
-import { VERSION } from './version.js?v=2026.12.28-4';
-import { createOfflineStore } from './offline.js?v=2026.12.28-4';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-5';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-5';
+import { TEMPLATES } from './templates.js?v=2026.12.28-5';
+import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.28-5';
+import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf } from './programs.js?v=2026.12.28-5';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-5';
+import { lineChart } from './chart.js?v=2026.12.28-5';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-5';
+import { createStorage, pickBackend } from './storage.js?v=2026.12.28-5';
+import { VERSION } from './version.js?v=2026.12.28-5';
+import { createOfflineStore } from './offline.js?v=2026.12.28-5';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);

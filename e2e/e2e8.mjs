@@ -50,7 +50,7 @@ await page.select('#add-prog', 'fullbody_easy'); await wait(200);
 t = await text();
 check('wraps to Занятие 1', t.includes('· Занятие 1'));
 check('squat progressed +5', (await val(0, 0, 0)) === '65' && (await val(0, 0, 1)) === '6' && t.includes('+5 кг: в прошлый раз все 3 × 10'));
-check('bench kept, goal shown', (await val(1, 0, 0)) === '7' && t.includes('вес тот же, +1 повтор (цель — 3 × 10)'));
+check('bench kept, goal shown', (await val(1, 0, 0)) === '7' && t.includes('вес тот же, +2 повтора (цель — 3 × 10)'));
 check('lateral raise as last time', t.includes('как в прошлый раз'));
 await page.screenshot({ path: SP + '/prog-next.png', fullPage: true });
 await page.click('[data-act=back]'); await wait(200);

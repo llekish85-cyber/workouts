@@ -70,8 +70,8 @@ test('all sets at the top of the range: weight + step, reps back to lower bound'
 
 test('not all sets at the top: same weights and reps, goal shown', () => {
   const en = entriesFromProgram(P, s1(), [w('a', '2026-12-20', 's1', [squat([[60, 10], [60, 9], [57.5, 8]])])]);
-  assert.deepEqual(en[0].s, [['60', '10'], ['60', '10'], ['57,5', '9']]);
-  assert.equal(en[0].hint, 'вес тот же, +1 повтор (цель — 3 × 10)');
+  assert.deepEqual(en[0].s, [['60', '10'], ['60', '10'], ['57,5', '10']]);
+  assert.equal(en[0].hint, 'вес тот же, +2 повтора (цель — 3 × 10)');
 });
 
 test('fewer sets than planned is not a success', () => {
@@ -140,8 +140,9 @@ test('workout of another program is never recognized as this one', () => {
   assert.equal(nextSession(P, [other]).name, 'Занятие 1');
 });
 
-test('weight not raised: every set gets +1 rep, capped at the top', () => {
-  const row = { x: 'bent_over_row', s: [[30, 8], [30, 8], [30, 12]] };
+test('weight not raised: every set gets +2 reps, capped at the top', () => {
+  assert.equal(P.progression.repStep, 2);
+  const row = { x: 'bent_over_row', s: [[30, 8], [30, 11], [30, 12]] };
   const en = entriesFromProgram(P, s1(), [w('a', '2026-12-20', 's1', [row])]).find((e) => e.x === 'bent_over_row');
-  assert.deepEqual(en.s, [['30', '9'], ['30', '9'], ['30', '12']]);
+  assert.deepEqual(en.s, [['30', '10'], ['30', '12'], ['30', '12']]);
 });

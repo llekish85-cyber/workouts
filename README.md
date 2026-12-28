@@ -26,7 +26,7 @@
 ```js
 {
   id: 'fullbody_easy', name: 'Фуллбоди лёгкий старт',
-  progression: { type: 'linear' },
+  progression: { type: 'linear', repStep: 2 },
   sessions: [
     { id: 's1', name: 'Занятие 1', items: [
       { x: 'squat_barbell', sets: 3, reps: [6, 10], step: 5 },                       // +5 кг

@@ -1,5 +1,5 @@
-import { formatNumber, lastEntry } from './model.js?v=2026.12.28-4';
-import { getExercise } from './exercises.js?v=2026.12.28-4';
+import { formatNumber, lastEntry } from './model.js?v=2026.12.28-5';
+import { getExercise } from './exercises.js?v=2026.12.28-5';
 
 // Программы тренировок. Меняются только при пересборке приложения.
 // id программы и занятий не меняйте: они сохраняются в тренировках (поля p и n).
@@ -7,7 +7,7 @@ import { getExercise } from './exercises.js?v=2026.12.28-4';
 // progression.type:
 //   'linear' — если в прошлый раз (в этой программе) все подходы сделаны на верхнюю
 //              границу reps, вес растёт на step, повторы — снова нижняя граница;
-//              иначе вес тот же, в каждом подходе +1 повтор (не выше верхней границы).
+//              иначе вес тот же, в каждом подходе +repStep повторов (не выше верхней границы).
 // Элемент занятия: x — id упражнения, sets — подходы, reps — [от, до] или null,
 //   step — прибавка в кг: число (0 — вес не меняется) или ступени [[до веса, шаг], …].
 const BIG = 5;
@@ -17,7 +17,7 @@ export const PROGRAMS = [
   {
     id: 'fullbody_easy',
     name: 'Фуллбоди лёгкий старт',
-    progression: { type: 'linear' },
+    progression: { type: 'linear', repStep: 2 },
     sessions: [
       {
         id: 's1',
@@ -94,6 +94,8 @@ export function nextSession(program, workouts) {
   return program.sessions[(i + 1) % program.sessions.length];
 }
 
+const repsWord = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'повтор'
+  : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'повтора' : 'повторов');
 const rangeText = (reps) => (reps[0] === reps[1] ? `${reps[0]}` : `${reps[0]}–${reps[1]}`);
 
 // Draft entries (input strings + hint) for a session, progressed from the last
@@ -128,8 +130,9 @@ export function entriesFromProgram(program, session, history) {
         hint: `+${formatNumber(step)} кг: в прошлый раз все ${sets} × ${reps[1]}`,
       };
     }
-    // Weight stays: +1 rep in every set, up to the top of the range.
-    const more = copy.map(([a, b]) => [a, String(Math.min(Number(b) + 1, reps[1]))]);
-    return { x, s: more, hint: `вес тот же, +1 повтор (цель — ${sets} × ${reps[1]})` };
+    // Weight stays: +repStep reps in every set, up to the top of the range.
+    const add = program.progression.repStep ?? 1;
+    const more = copy.map(([a, b]) => [a, String(Math.min(Number(b) + add, reps[1]))]);
+    return { x, s: more, hint: `вес тот же, +${add} ${repsWord(add)} (цель — ${sets} × ${reps[1]})` };
   });
 }

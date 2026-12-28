@@ -30,7 +30,7 @@
   sessions: [
     { id: 's1', name: 'Занятие 1', items: [
       { x: 'squat_barbell', sets: 3, reps: [6, 10], step: 5 },                       // +5 кг
-      { x: 'romanian_deadlift', sets: 2, reps: [8, 12], step: [[60, 5], [Infinity, 2.5]] }, // +5 до 60 кг, дальше +2,5
+      { x: 'romanian_deadlift', sets: 3, reps: [8, 12], step: [[60, 5], [Infinity, 2.5]] }, // +5 до 60 кг, дальше +2,5
       { x: 'lateral_raise', sets: 2, reps: [12, 15], step: 0 },                       // вес не меняется
     ] },
   ],

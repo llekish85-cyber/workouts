@@ -1,5 +1,5 @@
-import { formatNumber, lastEntry } from './model.js?v=2026.12.28-5';
-import { getExercise } from './exercises.js?v=2026.12.28-5';
+import { formatNumber, lastEntry } from './model.js?v=2026.12.28-6';
+import { getExercise } from './exercises.js?v=2026.12.28-6';
 
 // Программы тренировок. Меняются только при пересборке приложения.
 // id программы и занятий не меняйте: они сохраняются в тренировках (поля p и n).
@@ -26,7 +26,7 @@ export const PROGRAMS = [
           { x: 'squat_barbell', sets: 3, reps: [6, 10], step: BIG },
           { x: 'bench_press', sets: 3, reps: [6, 10], step: SMALL },
           { x: 'bent_over_row', sets: 3, reps: [8, 12], step: SMALL },
-          { x: 'romanian_deadlift', sets: 2, reps: [8, 12], step: [[60, BIG], [Infinity, SMALL]] },
+          { x: 'romanian_deadlift', sets: 3, reps: [8, 12], step: [[60, BIG], [Infinity, SMALL]] },
           { x: 'lateral_raise', sets: 2, reps: [12, 15], step: 0 },
           { x: 'run', sets: 1, reps: null, step: 0 },
         ],

@@ -18,7 +18,7 @@ await page.evaluate((w1, w2) => {
   localStorage.clear();
   localStorage.setItem('w_a', JSON.stringify(w1));
   localStorage.setItem('w_b', JSON.stringify(w2));
-}, { d: '2026-12-20', e: [row('squat_barbell', [[60, 10], [60, 10], [60, 10]]), row('bench_press', [[30, 8], [30, 8], [30, 8]]), row('bent_over_row', [[30, 10]]), row('romanian_deadlift', [[50, 12], [50, 12]]), row('lateral_raise', [[5, 15]])] },
+}, { d: '2026-12-20', e: [row('squat_barbell', [[60, 10], [60, 10], [60, 10]]), row('bench_press', [[30, 8], [30, 8], [30, 8]]), row('bent_over_row', [[30, 10]]), row('romanian_deadlift', [[50, 12], [50, 12], [50, 12]]), row('lateral_raise', [[5, 15]])] },
    { d: '2026-12-22', e: [row('deadlift', [[70, 6], [70, 6]]), row('db_seated_press', [[10, 10]]), row('lat_pulldown', [[30, 10]]), row('glute_bridge', [[60, 12]])] });
 await page.reload({ waitUntil: 'networkidle0' }); await wait(200);
 

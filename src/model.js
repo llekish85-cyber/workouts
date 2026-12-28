@@ -1,4 +1,4 @@
-import { getExercise } from './exercises.js?v=2026.12.28-3';
+import { getExercise } from './exercises.js?v=2026.12.28-4';
 
 export const MAX_VALUE_LENGTH = 4096;
 export const MAX_COMMENT_LENGTH = 500;

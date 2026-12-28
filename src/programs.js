@@ -1,5 +1,5 @@
-import { formatNumber, lastEntry } from './model.js?v=2026.12.28-3';
-import { getExercise } from './exercises.js?v=2026.12.28-3';
+import { formatNumber, lastEntry } from './model.js?v=2026.12.28-4';
+import { getExercise } from './exercises.js?v=2026.12.28-4';
 
 // Программы тренировок. Меняются только при пересборке приложения.
 // id программы и занятий не меняйте: они сохраняются в тренировках (поля p и n).
@@ -7,7 +7,7 @@ import { getExercise } from './exercises.js?v=2026.12.28-3';
 // progression.type:
 //   'linear' — если в прошлый раз (в этой программе) все подходы сделаны на верхнюю
 //              границу reps, вес растёт на step, повторы — снова нижняя граница;
-//              иначе вес тот же, цель — добрать до верхней границы.
+//              иначе вес тот же, в каждом подходе +1 повтор (не выше верхней границы).
 // Элемент занятия: x — id упражнения, sets — подходы, reps — [от, до] или null,
 //   step — прибавка в кг: число (0 — вес не меняется) или ступени [[до веса, шаг], …].
 const BIG = 5;
@@ -128,6 +128,8 @@ export function entriesFromProgram(program, session, history) {
         hint: `+${formatNumber(step)} кг: в прошлый раз все ${sets} × ${reps[1]}`,
       };
     }
-    return { x, s: copy, hint: `вес тот же, цель — ${sets} × ${reps[1]}` };
+    // Weight stays: +1 rep in every set, up to the top of the range.
+    const more = copy.map(([a, b]) => [a, String(Math.min(Number(b) + 1, reps[1]))]);
+    return { x, s: more, hint: `вес тот же, +1 повтор (цель — ${sets} × ${reps[1]})` };
   });
 }

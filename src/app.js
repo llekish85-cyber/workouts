@@ -1,13 +1,13 @@
-import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-1';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-1';
-import { TEMPLATES } from './templates.js?v=2026.12.28-1';
-import { PROGRAMS, getProgram, nextSession, entriesFromProgram } from './programs.js?v=2026.12.28-1';
-import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-1';
-import { lineChart } from './chart.js?v=2026.12.28-1';
-import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-1';
-import { createStorage, pickBackend } from './storage.js?v=2026.12.28-1';
-import { VERSION } from './version.js?v=2026.12.28-1';
-import { createOfflineStore } from './offline.js?v=2026.12.28-1';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-2';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-2';
+import { TEMPLATES } from './templates.js?v=2026.12.28-2';
+import { PROGRAMS, getProgram, nextSession, entriesFromProgram } from './programs.js?v=2026.12.28-2';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-2';
+import { lineChart } from './chart.js?v=2026.12.28-2';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-2';
+import { createStorage, pickBackend } from './storage.js?v=2026.12.28-2';
+import { VERSION } from './version.js?v=2026.12.28-2';
+import { createOfflineStore } from './offline.js?v=2026.12.28-2';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);
@@ -583,7 +583,10 @@ app.addEventListener('change', (e) => {
   }
   if (e.target.id === 'add-tpl' && e.target.value) {
     const history = historyFor(workouts, draft.d, draft.id);
-    draft.e.push(...entriesFromTemplate(TEMPLATES[Number(e.target.value)], history));
+    const k = Number(e.target.value);
+    draft.e.push(...entriesFromTemplate(TEMPLATES[k], history));
+    // Templates are the sessions of the first program — mark the workout so the program counts it.
+    if (!draft.p) { draft.p = PROGRAMS[0].id; draft.n = PROGRAMS[0].sessions[k].id; }
     return renderEditor();
   }
   if (e.target.id !== 'add-ex' || !e.target.value) return;

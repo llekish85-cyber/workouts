@@ -1,4 +1,4 @@
-import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.28-1';
+import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.28-2';
 
 const PREFIX = 'w_';
 const MAX_KEYS = 1024;

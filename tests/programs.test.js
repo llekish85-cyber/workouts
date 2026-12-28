@@ -114,3 +114,28 @@ test('workout keeps program and session; bad values rejected', () => {
   assert.ok(validateWorkout({ ...ok, n: 'x'.repeat(60) }));
   assert.deepEqual(Object.keys(pickWorkout({ d: '2026-12-20', e: [] })), ['d', 'e']);
 });
+
+// Old workouts saved via «+ Занятие…» have no p/n — recognize them by their exercises.
+const legacy = (id, d, k, sets = [[60, 10], [60, 10], [60, 10]]) => ({
+  id, d, e: P.sessions[k].items.map((i) => ({ x: i.x, s: i.x === 'squat_barbell' ? sets : [[10, 10]] })),
+});
+
+test('legacy workouts count as program sessions for the next one', () => {
+  const hist = [legacy('c', '2026-12-26', 1), legacy('b', '2026-12-24', 0)];
+  assert.equal(nextSession(P, hist).name, 'Занятие 3');
+});
+
+test('legacy workout with only half or less of a session is not recognized', () => {
+  const partial = { id: 'x', d: '2026-12-26', e: [{ x: 'squat_barbell', s: [[60, 10]] }] };
+  assert.equal(nextSession(P, [partial]).name, 'Занятие 1');
+});
+
+test('progression uses legacy workouts too', () => {
+  const en = entriesFromProgram(P, s1(), [legacy('b', '2026-12-24', 0)]);
+  assert.deepEqual(en[0].s[0], ['65', '6']);
+});
+
+test('workout of another program is never recognized as this one', () => {
+  const other = { ...legacy('b', '2026-12-24', 1), p: 'other', n: 's1' };
+  assert.equal(nextSession(P, [other]).name, 'Занятие 1');
+});

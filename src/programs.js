@@ -1,5 +1,5 @@
-import { formatNumber, lastEntry } from './model.js?v=2026.12.28-1';
-import { getExercise } from './exercises.js?v=2026.12.28-1';
+import { formatNumber, lastEntry } from './model.js?v=2026.12.28-2';
+import { getExercise } from './exercises.js?v=2026.12.28-2';
 
 // Программы тренировок. Меняются только при пересборке приложения.
 // id программы и занятий не меняйте: они сохраняются в тренировках (поля p и n).
@@ -67,9 +67,29 @@ export function stepFor(item, weight) {
 
 const newestFirst = (a, b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id);
 
+// Session id a workout belongs to in this program, or null. Workouts saved without a
+// program (e.g. old ones via «+ Занятие…») are recognized when more than half of a
+// session's exercises are in them.
+export function sessionOf(program, w) {
+  if (w.p) return w.p === program.id ? w.n : null;
+  const xs = new Set(w.e.map((en) => en.x));
+  let best = null;
+  let bestShare = 0.5;
+  for (const s of program.sessions) {
+    const share = s.items.filter((i) => xs.has(i.x)).length / s.items.length;
+    if (share > bestShare) { best = s.id; bestShare = share; }
+  }
+  return best;
+}
+
+const ofProgram = (program, workouts) => workouts
+  .map((w) => ({ w, n: sessionOf(program, w) }))
+  .filter((r) => r.n)
+  .sort((a, b) => newestFirst(a.w, b.w));
+
 // Session after the last saved one of this program; first if none.
 export function nextSession(program, workouts) {
-  const last = workouts.filter((w) => w.p === program.id).sort(newestFirst)[0];
+  const last = ofProgram(program, workouts)[0];
   const i = last ? program.sessions.findIndex((s) => s.id === last.n) : -1;
   return program.sessions[(i + 1) % program.sessions.length];
 }
@@ -79,7 +99,7 @@ const rangeText = (reps) => (reps[0] === reps[1] ? `${reps[0]}` : `${reps[0]}–
 // Draft entries (input strings + hint) for a session, progressed from the last
 // result in this program. `history` — workouts before the draft (any order).
 export function entriesFromProgram(program, session, history) {
-  const mine = history.filter((w) => w.p === program.id).sort(newestFirst);
+  const mine = ofProgram(program, history).map((r) => r.w);
   return session.items.map((item) => {
     const { x, sets, reps } = item;
     const prev = lastEntry(x, mine);

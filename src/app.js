@@ -1,14 +1,15 @@
-import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-8';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-8';
-import { TEMPLATES } from './templates.js?v=2026.12.28-8';
-import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.28-8';
-import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf, parseActives, afterStart, KINDS } from './programs.js?v=2026.12.28-8';
-import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-8';
-import { lineChart } from './chart.js?v=2026.12.28-8';
-import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-8';
-import { createStorage, pickBackend } from './storage.js?v=2026.12.28-8';
-import { VERSION } from './version.js?v=2026.12.28-8';
-import { createOfflineStore } from './offline.js?v=2026.12.28-8';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-9';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-9';
+import { TEMPLATES } from './templates.js?v=2026.12.28-9';
+import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.28-9';
+import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf, parseActives, afterStart, KINDS } from './programs.js?v=2026.12.28-9';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-9';
+import { lineChart } from './chart.js?v=2026.12.28-9';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-9';
+import { createStorage, pickBackend } from './storage.js?v=2026.12.28-9';
+import { VERSION } from './version.js?v=2026.12.28-9';
+import { createOfflineStore } from './offline.js?v=2026.12.28-9';
+import { BW_MONTHS, monthOf, monthsBack, withEntry, bwSeries, parseBodyWeight } from './bodyweight.js?v=2026.12.28-9';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);
@@ -246,6 +247,7 @@ function renderHistory() {
     ${inTg ? '' : '<button class="primary" data-act="new">+ Новая тренировка</button>'}
     <div class="top-links">
       ${workouts.length ? '<button class="link" data-act="progress">📈 Прогресс</button>' : ''}
+      <button class="link" data-act="weight">⚖️ Мой вес</button>
       <button class="link" data-act="settings">⚙️ Настройки</button>
     </div>
     ${nextHtml()}
@@ -432,10 +434,15 @@ function showFeedback(id, workout, records, queued) {
   draft = null;
   clearDraft();
   setEditingGuards(false);
-  fb = { id, workout, records, queued, f: workout.f ?? 0, c: workout.c ?? '' };
+  fb = { id, workout, records, queued, f: workout.f ?? 0, c: workout.c ?? '', bw: '' };
   setBackButton(showHistory);
   setMainButton('Готово', feedbackDone);
   renderFeedback();
+  loadBw().then(() => {
+    const el = document.getElementById('fb-bw');
+    const last = lastBw();
+    if (el && last && !el.value) el.placeholder = formatNumber(last.v);
+  });
 }
 
 function renderFeedback(error = '') {
@@ -451,6 +458,8 @@ function renderFeedback(error = '') {
       </div>
       <div class="chart-title">Комментарий</div>
       <textarea id="fb-comment" class="comment" maxlength="${MAX_COMMENT_LENGTH}" placeholder="Как прошло, что заметила…">${esc(fb.c)}</textarea>
+      <div class="chart-title">Мой вес, кг <span class="hint">— если взвешивалась</span></div>
+      <input id="fb-bw" class="bw-input" inputmode="decimal" value="${esc(fb.bw)}" placeholder="${lastBw() ? esc(formatNumber(lastBw().v)) : 'например, 62,5'}">
     </div>
     ${inTg ? '' : '<button class="primary" data-act="fb-done">Готово</button>'}
     <div class="footer"><button class="link" data-act="fb-skip">Пропустить</button></div>`;
@@ -459,8 +468,11 @@ function renderFeedback(error = '') {
 async function feedbackDone() {
   if (saving) return;
   saving = true;
+  const kg = parseBodyWeight(fb.bw);
+  if (fb.bw.trim() && kg == null) { saving = false; return renderFeedback(BW_ERROR); }
   if (inTg) tg.MainButton.showProgress();
   try {
+    if (kg != null) await saveBw(fb.workout.d, kg);
     await store.save({ ...fb.workout, f: fb.f || undefined, c: fb.c.trim() || undefined }, fb.id);
     await showHistory();
   } catch (err) {
@@ -503,6 +515,71 @@ function showProgressExercise(x) {
     </div>
     ${inTg ? '' : '<div class="footer"><button class="link" data-act="back">← Назад</button></div>'}`;
   progressBack = showProgressList;
+}
+
+// ---------- body weight ----------
+const BW_ERROR = 'Вес — число от 20 до 300 кг';
+let bwMonths = {}; // { 'bw_YYYY-MM': text }
+async function loadBw() {
+  const names = monthsBack(todayStr(), BW_MONTHS);
+  const texts = await Promise.all(names.map((n) => store.getSetting(n)));
+  bwMonths = Object.fromEntries(names.map((n, k) => [n, texts[k]]));
+}
+const bwList = () => bwSeries(bwMonths);
+const lastBw = () => bwList().at(-1) ?? null;
+async function saveBw(d, kg) {
+  const name = monthOf(d);
+  bwMonths[name] = withEntry(bwMonths[name] ?? (await store.getSetting(name)), d, kg);
+  await store.setSetting(name, bwMonths[name]);
+}
+
+async function showWeight() {
+  onHistory = false;
+  setEditingGuards(false);
+  setBackButton(showHistory);
+  setMainButton('Записать вес', bwSave);
+  app.innerHTML = '<div class="empty">Загрузка…</div>';
+  await loadBw();
+  renderWeight();
+}
+
+function renderWeight(error = '') {
+  const list = bwList();
+  const today = todayStr();
+  const cur = list.find((p) => p.d === today);
+  const first = list[0], last = list.at(-1);
+  const diff = list.length > 1 ? Math.round((last.v - first.v) * 10) / 10 : null;
+  const shortD = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+  app.innerHTML = `
+    <h1>Мой вес</h1>
+    ${error ? `<div class="error">${esc(error)}</div>` : ''}
+    <div class="card">
+      <div class="bw-row">
+        <input type="date" id="bw-date" value="${today}" max="${today}">
+        <input id="bw-kg" class="bw-input" inputmode="decimal" value="${cur ? esc(formatNumber(cur.v)) : ''}" placeholder="${last ? esc(formatNumber(last.v)) : 'кг'}">
+        <span class="u">кг</span>
+      </div>
+      ${inTg ? '' : '<button class="primary" data-act="bw-save">Записать вес</button>'}
+    </div>
+    ${list.length ? `<div class="card">
+      <div class="chart-title">Вес, кг</div>
+      ${lineChart(list, 'кг')}<div class="chart-label"></div>
+      ${diff != null ? `<div class="total">С ${shortD(first.d)}: ${diff > 0 ? '+' : diff < 0 ? '−' : ''}${esc(formatNumber(Math.abs(diff)))} кг</div>` : ''}
+    </div>
+    <div class="card">
+      ${[...list].reverse().map((p) => `<div class="bw-item"><span>${esc(formatDate(p.d))}</span><b>${esc(formatNumber(p.v))} кг</b>
+        <button class="icon" data-act="bw-del" data-d="${p.d}" aria-label="Удалить">×</button></div>`).join('')}
+    </div>` : '<div class="empty">Пока нет записей</div>'}
+    ${inTg ? '' : '<div class="footer"><button class="link" data-act="back-home">← Назад</button></div>'}`;
+}
+
+async function bwSave() {
+  const d = document.getElementById('bw-date')?.value;
+  const kg = parseBodyWeight(document.getElementById('bw-kg')?.value ?? '');
+  if (!d || d > todayStr()) return renderWeight('Выбери дату не позже сегодня');
+  if (kg == null) return renderWeight(BW_ERROR);
+  await saveBw(d, kg);
+  renderWeight();
 }
 
 // ---------- settings ----------
@@ -589,6 +666,13 @@ app.addEventListener('click', async (e) => {
   switch (btn.dataset.act) {
     case 'new': return openEditor();
     case 'settings': return showSettings();
+    case 'weight': return showWeight();
+    case 'bw-save': return bwSave();
+    case 'bw-del': {
+      if (!(await confirmMsg('Удалить эту запись веса?'))) return;
+      await saveBw(btn.dataset.d, null);
+      return renderWeight();
+    }
     case 'back-home': return showHistory();
     case 'fb-feel': {
       const f = Number(btn.dataset.f);
@@ -678,6 +762,7 @@ app.addEventListener('input', (e) => {
   const t = e.target;
   if (t.id === 'date') draft.d = t.value;
   else if (t.id === 'fb-comment') { fb.c = t.value; return; }
+  else if (t.id === 'fb-bw') { fb.bw = t.value; return; }
   else if (t.dataset.k) draft.e[t.dataset.i].s[t.dataset.j][t.dataset.k] = t.value;
   else return;
   persistDraft();

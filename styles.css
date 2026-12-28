@@ -103,3 +103,10 @@ textarea.comment { height: 110px; font: inherit; margin-top: 6px; }
 .prog-btns { display: flex; align-items: center; gap: 12px; margin-top: 6px; flex-wrap: wrap; }
 button.primary.small { width: auto; padding: 8px 14px; margin: 0; font-size: 15px; }
 .prog-kind { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--hint); margin-top: 6px; }
+.bw-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.bw-row input[type=date] { flex: 1; width: auto; min-width: 0; }
+.bw-input { width: 90px; }
+.card > .bw-input { width: 100%; margin-top: 4px; }
+.bw-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--bg2); }
+.bw-item span { flex: 1; color: var(--hint); font-size: 14px; }
+.hint { color: var(--hint); font-weight: 400; font-size: 14px; }

@@ -90,3 +90,10 @@ textarea.comment { height: 110px; font: inherit; margin-top: 6px; }
 .version { text-align: center; color: var(--hint); font-size: 13px; margin: 16px 0; }
 .prog-label { font-weight: 600; }
 .line.prog { color: var(--hint); font-size: 14px; }
+.card.next { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; border: none; cursor: pointer; font: inherit; color: var(--text); }
+.next-title { font-weight: 600; color: var(--link); }
+.next-sub { font-size: 13px; color: var(--hint); }
+.cal-cell.plan { border: 2px dashed var(--btn); }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 8px; }
+.day { padding: 8px 0; border-radius: 8px; border: 1px solid var(--hint); background: transparent; color: var(--text); font: inherit; font-size: 14px; }
+.day.on { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }

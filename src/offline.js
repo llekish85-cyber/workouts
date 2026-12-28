@@ -1,7 +1,8 @@
-import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.28-2';
+import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.28-3';
 
 const CACHE_KEY = 'cache_v1';     // last list loaded from the cloud
 const PENDING_KEY = 'pending_v1'; // { id: workout } saved without connection
+const SETTINGS_KEY = 'settings_v1'; // { name: { v: value, dirty: bool } } — local copy of settings
 
 export const OFFLINE_DELETE_MSG = 'Удаление доступно только с интернетом';
 
@@ -27,6 +28,10 @@ export function createOfflineStore(storage, ls = globalThis.localStorage, { time
   let pending = read(PENDING_KEY, {});
   if (!Array.isArray(cache)) cache = [];
   if (!pending || typeof pending !== 'object') pending = {};
+
+  let settings = read(SETTINGS_KEY, {});
+  if (!settings || typeof settings !== 'object') settings = {};
+  const saveSettings = () => write(SETTINGS_KEY, settings);
 
   const saveCache = () => write(CACHE_KEY, cache);
   const savePending = () => write(PENDING_KEY, pending);
@@ -86,8 +91,34 @@ export function createOfflineStore(storage, ls = globalThis.localStorage, { time
     saveCache();
   }
 
-  // Sends pending workouts; returns how many are still waiting.
+  async function getSetting(name) {
+    if (settings[name]?.dirty) return settings[name].v;
+    try {
+      const v = await withTimeout(storage.getSetting(name), timeoutMs);
+      settings[name] = { v };
+      saveSettings();
+      return v;
+    } catch {
+      return settings[name]?.v ?? '';
+    }
+  }
+
+  async function setSetting(name, value) {
+    settings[name] = { v: value, dirty: true };
+    saveSettings();
+    try {
+      await withTimeout(storage.setSetting(name, value), timeoutMs);
+      if (settings[name]?.v === value) { settings[name] = { v: value }; saveSettings(); }
+    } catch { /* sent later by sync() */ }
+  }
+
+  // Sends pending settings and workouts; returns how many workouts are still waiting.
   async function sync() {
+    for (const [name, { v, dirty }] of Object.entries(settings)) {
+      if (!dirty) continue;
+      try { await withTimeout(storage.setSetting(name, v), timeoutMs); } catch { break; }
+      if (settings[name]?.v === v) { settings[name] = { v }; saveSettings(); }
+    }
     for (const [id, w] of Object.entries(pending)) {
       try {
         await withTimeout(storage.save(w, id), timeoutMs);
@@ -101,7 +132,7 @@ export function createOfflineStore(storage, ls = globalThis.localStorage, { time
     return Object.keys(pending).length;
   }
 
-  const pendingCount = () => Object.keys(pending).length;
+  const pendingCount = () => Object.keys(pending).length + Object.values(settings).filter((x) => x.dirty).length;
 
-  return { list, save, remove, sync, pendingCount };
+  return { list, save, remove, sync, pendingCount, getSetting, setSetting };
 }

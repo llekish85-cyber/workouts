@@ -155,3 +155,27 @@ test('new ids do not collide with known workouts', async () => {
   const b = await store.save(w('2026-12-03'));
   assert.notEqual(a.id, b.id);
 });
+
+test('settings: saved to the cloud and read back', async () => {
+  const { store, storage, ls } = setup();
+  await store.setSetting('days', '[1,3,5]');
+  const fresh = createOfflineStore(storage, memLs(), { timeoutMs: 20 });
+  assert.equal(await fresh.getSetting('days'), '[1,3,5]');
+  assert.ok(ls);
+});
+
+test('settings offline: kept locally and sent by sync', async () => {
+  const { cloud, store, storage } = setup();
+  cloud.mode = 'hang';
+  await store.setSetting('days', '[2]');
+  assert.equal(await store.getSetting('days'), '[2]');
+  cloud.mode = 'ok';
+  await store.sync();
+  const fresh = createOfflineStore(storage, memLs(), { timeoutMs: 20 });
+  assert.equal(await fresh.getSetting('days'), '[2]');
+});
+
+test('settings: empty string when never set', async () => {
+  const { store } = setup();
+  assert.equal(await store.getSetting('days'), '');
+});

@@ -1,4 +1,4 @@
-import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.28-2';
+import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.28-3';
 
 const PREFIX = 'w_';
 const MAX_KEYS = 1024;
@@ -125,5 +125,9 @@ export function createStorage(backend) {
     return data.workouts.length;
   }
 
-  return { list, save, remove, exportJson, importJson };
+  // Small settings (not workouts): key 's_<name>', string value.
+  const getSetting = async (name) => (await call(backend, 'getItem', `s_${name}`)) ?? '';
+  const setSetting = (name, value) => call(backend, 'setItem', `s_${name}`, value);
+
+  return { list, save, remove, exportJson, importJson, getSetting, setSetting };
 }

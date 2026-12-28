@@ -146,3 +146,36 @@ test('weight not raised: every set gets +2 reps, capped at the top', () => {
   const en = entriesFromProgram(P, s1(), [w('a', '2026-12-20', 's1', [row])]).find((e) => e.x === 'bent_over_row');
   assert.deepEqual(en.s, [['30', '10'], ['30', '12'], ['30', '12']]);
 });
+
+import { parseActives, afterStart, KINDS } from '../src/programs.js';
+
+test('every program has a known kind', () => {
+  for (const p of PROGRAMS) assert.ok(KINDS[p.kind], p.id);
+  assert.equal(P.kind, 'gym');
+});
+
+test('parseActives: default — first gym program active, no start', () => {
+  const def = { gym: { id: 'fullbody_easy', start: null } };
+  assert.deepEqual(parseActives(''), def);
+  assert.deepEqual(parseActives('garbage'), def);
+  assert.deepEqual(parseActives('{"gym":{"id":"nope"}}'), {});
+});
+
+test('parseActives: keeps one valid program per kind, drops wrong kind', () => {
+  const a = { gym: { id: 'fullbody_easy', start: { d: '2026-12-28', skip: ['x'] } } };
+  assert.deepEqual(parseActives(JSON.stringify(a)), a);
+  assert.deepEqual(parseActives(JSON.stringify({ run: { id: 'fullbody_easy', start: null } })), {});
+});
+
+test('afterStart: drops workouts before the start and those already there on the start day', () => {
+  const ws = [{ id: 'old', d: '2026-12-20' }, { id: 'x', d: '2026-12-28' }, { id: 'new', d: '2026-12-28' }, { id: 'later', d: '2026-12-30' }];
+  assert.deepEqual(afterStart(ws, { d: '2026-12-28', skip: ['x'] }).map((w) => w.id), ['new', 'later']);
+  assert.equal(afterStart(ws, null).length, 4);
+});
+
+test('after a fresh start: next is Занятие 1 and weights are empty', () => {
+  const hist = [w('a', '2026-12-20', 's1', [squat([[60, 10], [60, 10], [60, 10]])])];
+  const since = afterStart(hist, { d: '2026-12-28', skip: [] });
+  assert.equal(nextSession(P, since).name, 'Занятие 1');
+  assert.equal(entriesFromProgram(P, s1(), since)[0].s[0][0], '');
+});

@@ -21,11 +21,11 @@ await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: 'networkidle0' }); await wait(200);
 
 await page.click('[data-act=new]'); await wait(150);
-const opts = await page.$eval('#add-prog', (s) => [...s.options].map((o) => o.text));
-check('program picker with next session', opts[1] === 'Фуллбоди лёгкий старт — Занятие 1');
-await page.select('#add-prog', 'fullbody_easy'); await wait(200);
+const pt = await text();
+check('programs card: active program and next session', pt.includes('✅ Фуллбоди лёгкий старт') && pt.includes('активная · дальше: Занятие 1') && (await page.$eval('[data-act=prog-next]', (b) => b.innerText)) === '▶ Занятие 1');
+await page.click('[data-act=prog-next]'); await wait(200);
 let t = await text();
-check('label shown, picker hidden', t.includes('📋 Фуллбоди лёгкий старт · Занятие 1') && !(await page.$('#add-prog')));
+check('label shown, picker hidden', t.includes('📋 Фуллбоди лёгкий старт · Занятие 1') && !(await page.$('[data-act=prog-next]')));
 check('first time: weight empty, reps lower bound', (await val(0, 0, 0)) === '' && (await val(0, 0, 1)) === '6');
 check('first time hint', t.includes('первый раз — впиши вес, цель 3 × 6–10'));
 await page.screenshot({ path: SP + '/prog-first.png', fullPage: true });
@@ -35,18 +35,18 @@ await page.click('[data-act=save]'); await wait(300); await skipFb();
 check('card shows program line', (await text()).includes('📋 Фуллбоди лёгкий старт · Занятие 1'));
 
 await page.click('[data-act=new]'); await wait(150);
-check('next is Занятие 2', (await page.$eval('#add-prog', (s) => s.options[1].text)).endsWith('Занятие 2'));
-await page.select('#add-prog', 'fullbody_easy'); await wait(200);
+check('next is Занятие 2', (await page.$eval('[data-act=prog-next]', (b) => b.innerText)).endsWith('Занятие 2'));
+await page.click('[data-act=prog-next]'); await wait(200);
 await fillEmpty('20');
 await page.click('[data-act=save]'); await wait(300); await skipFb();
 await page.click('[data-act=new]'); await wait(150);
-await page.select('#add-prog', 'fullbody_easy'); await wait(200);
+await page.click('[data-act=prog-next]'); await wait(200);
 check('third is Занятие 3', (await text()).includes('· Занятие 3'));
 await fillEmpty('20');
 await page.click('[data-act=save]'); await wait(300); await skipFb();
 
 await page.click('[data-act=new]'); await wait(150);
-await page.select('#add-prog', 'fullbody_easy'); await wait(200);
+await page.click('[data-act=prog-next]'); await wait(200);
 t = await text();
 check('wraps to Занятие 1', t.includes('· Занятие 1'));
 check('squat progressed +5', (await val(0, 0, 0)) === '65' && (await val(0, 0, 1)) === '6' && t.includes('+5 кг: в прошлый раз все 3 × 10'));
@@ -57,7 +57,7 @@ await page.click('[data-act=back]'); await wait(200);
 
 await page.click('.workout'); await wait(200);
 await page.click('[data-act=repeat]'); await wait(200);
-check('repeat: no program, picker available', !!(await page.$('#add-prog')));
+check('repeat: no program, picker available', !!(await page.$('[data-act=prog-next]')));
 check('no horizontal scroll', await page.evaluate(() => document.documentElement.scrollWidth <= 360));
 check('no console errors', errors.length === 0); if (errors.length) console.log(errors);
 await browser.close();

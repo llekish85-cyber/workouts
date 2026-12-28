@@ -1,3 +1,3 @@
 // Updated by `npm run bump` before each release; also used as ?v= on every file
 // so Telegram doesn't show an old cached copy.
-export const VERSION = '2026.12.28-6';
+export const VERSION = '2026.12.28-8';

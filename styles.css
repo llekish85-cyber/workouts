@@ -97,3 +97,9 @@ textarea.comment { height: 110px; font: inherit; margin-top: 6px; }
 .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 8px; }
 .day { padding: 8px 0; border-radius: 8px; border: 1px solid var(--hint); background: transparent; color: var(--text); font: inherit; font-size: 14px; }
 .day.on { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+.prog-row { padding: 8px 0; border-top: 1px solid var(--bg); }
+.prog-row:first-of-type { border-top: none; }
+.prog-name { font-weight: 600; }
+.prog-btns { display: flex; align-items: center; gap: 12px; margin-top: 6px; flex-wrap: wrap; }
+button.primary.small { width: auto; padding: 8px 14px; margin: 0; font-size: 15px; }
+.prog-kind { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--hint); margin-top: 6px; }

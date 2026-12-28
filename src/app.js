@@ -1,14 +1,14 @@
-import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-6';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-6';
-import { TEMPLATES } from './templates.js?v=2026.12.28-6';
-import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.28-6';
-import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf } from './programs.js?v=2026.12.28-6';
-import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-6';
-import { lineChart } from './chart.js?v=2026.12.28-6';
-import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-6';
-import { createStorage, pickBackend } from './storage.js?v=2026.12.28-6';
-import { VERSION } from './version.js?v=2026.12.28-6';
-import { createOfflineStore } from './offline.js?v=2026.12.28-6';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-8';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-8';
+import { TEMPLATES } from './templates.js?v=2026.12.28-8';
+import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.28-8';
+import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf, parseActives, afterStart, KINDS } from './programs.js?v=2026.12.28-8';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-8';
+import { lineChart } from './chart.js?v=2026.12.28-8';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-8';
+import { createStorage, pickBackend } from './storage.js?v=2026.12.28-8';
+import { VERSION } from './version.js?v=2026.12.28-8';
+import { createOfflineStore } from './offline.js?v=2026.12.28-8';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);
@@ -77,6 +77,7 @@ let saving = false;
 let progressBack = () => showHistory();
 let tab = 'list';
 let trainDays = []; // weekdays 1..7 from settings
+let actives = parseActives(''); // { kind: { id, start } } (setting 'programs')
 const now = new Date();
 let calMonth = { y: now.getFullYear(), m: now.getMonth() };
 let calSelected = null;
@@ -105,9 +106,10 @@ async function showHistory() {
   setMainButton('+ Новая тренировка', () => openEditor());
   app.innerHTML = '<div class="empty">Загрузка…</div>';
   onHistory = true;
-  const [r, daysText] = await Promise.all([store.list(), store.getSetting('days')]);
+  const [r, daysText, progText] = await Promise.all([store.list(), store.getSetting('days'), store.getSetting('programs')]);
   ({ workouts, offline } = r);
   trainDays = parseDays(daysText);
+  actives = parseActives(progText);
   if (!onHistory) return; // user moved on while loading
   renderHistory();
   trySync();
@@ -131,22 +133,24 @@ async function tagLegacy() {
   if (onHistory) renderHistory();
 }
 
-// Program of the most recent program workout, else the first one.
-function activeProgram() {
-  const last = workouts.find((w) => w.p && getProgram(w.p));
-  return last ? getProgram(last.p) : PROGRAMS[0];
-}
+const activePrograms = () => Object.values(actives).map((a) => getProgram(a.id));
+const isActive = (p) => actives[p.kind]?.id === p.id;
+
+// Workouts that count for a program: for an active one — only since its start.
+const forProgram = (program, list) => (isActive(program) ? afterStart(list, actives[program.kind].start) : list);
 
 function nextHtml() {
-  const prog = activeProgram();
   const today = todayStr();
-  const sess = nextSession(prog, workouts);
-  const doneToday = workouts.some((w) => w.d === today && sessionOf(prog, w));
-  const date = nextPlannedDate(trainDays, today, doneToday);
-  return `<button class="card next" data-act="next">
+  return activePrograms().map((prog) => {
+    const mine = forProgram(prog, workouts);
+    const sess = nextSession(prog, mine);
+    const doneToday = mine.some((w) => w.d === today && sessionOf(prog, w));
+    const date = nextPlannedDate(trainDays, today, doneToday);
+    return `<button class="card next" data-act="next" data-p="${esc(prog.id)}">
       <span class="next-title">▶ Следующая: ${esc(sess.name)}${date ? ` · ${esc(formatPlanned(date, today))}` : ''}</span>
       <span class="next-sub">${esc(prog.name)}</span>
     </button>`;
+  }).join('');
 }
 
 // ---------- sending workouts saved without connection ----------
@@ -197,8 +201,7 @@ function cardHtml(w) {
 function calendarHtml() {
   const { y, m } = calMonth;
   const days = workoutsOnDays(workouts);
-  const prog = activeProgram();
-  const doneToday = workouts.some((w) => w.d === todayStr() && sessionOf(prog, w));
+  const doneToday = activePrograms().some((prog) => forProgram(prog, workouts).some((w) => w.d === todayStr() && sessionOf(prog, w)));
   const planned = plannedDates(trainDays, y, m, todayStr(), new Set(days.keys()), doneToday);
   const today = todayStr();
   const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -301,11 +304,9 @@ function renderEditor(error = '') {
     <h1>${draft.id ? 'Тренировка' : 'Новая тренировка'}</h1>
     ${error ? `<div class="error">${esc(error)}</div>` : ''}
     <div class="card date-row"><input type="date" id="date" value="${esc(draft.d)}" max="${todayStr()}"><span id="tonnage" class="tonnage"></span></div>
-    ${draft.p ? `<div class="card prog-label">📋 ${esc(programLabel(draft))}</div>` : `
-    <div class="card">
-      <select id="add-prog"><option value="">Выбрать программу…</option>${PROGRAMS.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} — ${esc(nextSession(p, history).name)}</option>`).join('')}</select>
-    </div>`}
+    ${draft.p ? `<div class="card prog-label">📋 ${esc(programLabel(draft))}</div>` : ''}
     ${blocks}
+    ${draft.p ? '' : programsHtml(history)}
     <div class="card">
       <select id="add-tpl"><option value="">+ Занятие…</option>${TEMPLATES.map((t, k) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select>
     </div>
@@ -318,8 +319,47 @@ function renderEditor(error = '') {
   updateTonnage();
 }
 
+function programsHtml(history) {
+  const groups = Object.entries(KINDS).map(([kind, label]) => {
+    const list = PROGRAMS.filter((p) => p.kind === kind);
+    if (!list.length) return '';
+    const rows = list.map((p) => {
+      const on = isActive(p);
+      const next = nextSession(p, forProgram(p, history));
+      return `
+      <div class="prog-row${on ? ' active' : ''}">
+        <div class="prog-name">${on ? '✅ ' : ''}${esc(p.name)}</div>
+        ${on ? `<div class="total">активная · дальше: ${esc(next.name)}</div>` : ''}
+        <div class="prog-btns">
+          ${on ? `<button class="primary small" data-act="prog-next" data-p="${esc(p.id)}">▶ ${esc(next.name)}</button>` : ''}
+          <button class="link" data-act="prog-start" data-p="${esc(p.id)}">${on ? 'Начать сначала' : 'Старт'}</button>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="prog-kind">${esc(label)}</div>${rows}`;
+  }).join('');
+  return `<div class="card"><div class="chart-title">Программы</div>${groups}</div>`;
+}
+
+async function startProgram(id) {
+  const program = getProgram(id);
+  const current = actives[program.kind] && getProgram(actives[program.kind].id);
+  const tail = 'Начнём с Занятия 1, веса впишешь заново.';
+  const q = current?.id === id
+    ? `Начать «${program.name}» сначала? ${tail}`
+    : current
+      ? `Начать новую программу «${program.name}»? Она заменит «${current.name}». ${tail}`
+      : `Начать новую программу «${program.name}»? ${tail}`;
+  if (!(await confirmMsg(q))) return;
+  const skip = workouts.filter((w) => w.d === draft.d && w.id !== draft.id).map((w) => w.id);
+  actives = { ...actives, [program.kind]: { id, start: { d: draft.d, skip } } };
+  applyProgram(program);
+  renderEditor();
+  await store.setSetting('programs', JSON.stringify(actives));
+}
+
 function applyProgram(program) {
-  const history = historyFor(workouts, draft.d, draft.id);
+  const history = forProgram(program, historyFor(workouts, draft.d, draft.id));
   const session = nextSession(program, history);
   draft.p = program.id;
   draft.n = session.id;
@@ -559,9 +599,11 @@ app.addEventListener('click', async (e) => {
     case 'fb-done': return feedbackDone();
     case 'fb-skip': return showHistory();
     case 'tab-list': tab = 'list'; return renderHistory();
+    case 'prog-next': applyProgram(getProgram(btn.dataset.p)); return renderEditor();
+    case 'prog-start': return startProgram(btn.dataset.p);
     case 'next': {
       openEditor();
-      applyProgram(activeProgram());
+      applyProgram(getProgram(btn.dataset.p));
       snapshot = '';
       return renderEditor();
     }
@@ -644,10 +686,6 @@ app.addEventListener('input', (e) => {
 
 app.addEventListener('change', (e) => {
   if (e.target.id === 'date') return renderEditor();
-  if (e.target.id === 'add-prog' && e.target.value) {
-    applyProgram(getProgram(e.target.value));
-    return renderEditor();
-  }
   if (e.target.id === 'add-tpl' && e.target.value) {
     const history = historyFor(workouts, draft.d, draft.id);
     const k = Number(e.target.value);
@@ -668,7 +706,11 @@ fileInput.addEventListener('change', async () => fileInput.files[0] && doImport(
 const saved = loadDraft();
 if (saved) {
   ({ draft, snapshot } = saved);
-  store.list().then((r) => { ({ workouts, offline } = r); trySync(); });
+  Promise.all([store.list(), store.getSetting('programs')]).then(([r, progText]) => {
+    ({ workouts, offline } = r);
+    actives = parseActives(progText);
+    trySync();
+  });
   startEditing();
 } else {
   showHistory();

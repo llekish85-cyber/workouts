@@ -23,19 +23,19 @@ await page.evaluate((w1, w2) => {
 await page.reload({ waitUntil: 'networkidle0' }); await wait(200);
 
 await page.click('[data-act=new]'); await wait(150);
-check('old workouts counted: next is Занятие 3', (await page.$eval('#add-prog', (s) => s.options[1].text)).endsWith('Занятие 3'));
+check('old workouts counted: next is Занятие 3', (await page.$eval('[data-act=prog-next]', (b) => b.innerText)).endsWith('Занятие 3'));
 await page.select('#add-tpl', '0'); await wait(200);
-check('template marks program', (await text()).includes('📋 Фуллбоди лёгкий старт · Занятие 1') && !(await page.$('#add-prog')));
+check('template marks program', (await text()).includes('📋 Фуллбоди лёгкий старт · Занятие 1') && !(await page.$('[data-act=prog-next]')));
 await page.click('[data-act=back]'); await wait(200);
 
 await page.click('[data-act=new]'); await wait(150);
-await page.select('#add-prog', 'fullbody_easy'); await wait(200);
+await page.click('[data-act=prog-next]'); await wait(200);
 await page.click('[data-act=back]'); await wait(200);
 // simulate: Занятие 3 done → next wraps to 1 with progression from the old Занятие 1
 await page.evaluate(() => localStorage.setItem('w_c', JSON.stringify({ d: '2026-12-24', e: [{ x: 'goblet_squat', s: [[16, 12]] }, { x: 'overhead_press', s: [[20, 8]] }, { x: 'db_row', s: [[12, 10]] }, { x: 'pull_up', s: [[0, 3]] }] })));
 await page.reload({ waitUntil: 'networkidle0' }); await wait(200);
 await page.click('[data-act=new]'); await wait(150);
-await page.select('#add-prog', 'fullbody_easy'); await wait(200);
+await page.click('[data-act=prog-next]'); await wait(200);
 const t = await text();
 check('wraps to Занятие 1', t.includes('· Занятие 1'));
 check('squat +5 from old workout', (await val(0, 0, 0)) === '65' && t.includes('+5 кг: в прошлый раз все 3 × 10'));

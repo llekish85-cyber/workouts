@@ -1,5 +1,5 @@
-import { formatNumber, lastEntry } from './model.js?v=2026.12.28-6';
-import { getExercise } from './exercises.js?v=2026.12.28-6';
+import { formatNumber, lastEntry } from './model.js?v=2026.12.28-8';
+import { getExercise } from './exercises.js?v=2026.12.28-8';
 
 // Программы тренировок. Меняются только при пересборке приложения.
 // id программы и занятий не меняйте: они сохраняются в тренировках (поля p и n).
@@ -10,6 +10,9 @@ import { getExercise } from './exercises.js?v=2026.12.28-6';
 //              иначе вес тот же, в каждом подходе +repStep повторов (не выше верхней границы).
 // Элемент занятия: x — id упражнения, sets — подходы, reps — [от, до] или null,
 //   step — прибавка в кг: число (0 — вес не меняется) или ступени [[до веса, шаг], …].
+// Типы программ. Одновременно активна одна программа каждого типа; разные типы идут параллельно.
+export const KINDS = { gym: 'Тренажёрный зал', kb: 'Гиря', run: 'Бег' };
+
 const BIG = 5;
 const SMALL = 2.5;
 
@@ -17,6 +20,7 @@ export const PROGRAMS = [
   {
     id: 'fullbody_easy',
     name: 'Фуллбоди лёгкий старт',
+    kind: 'gym',
     progression: { type: 'linear', repStep: 2 },
     sessions: [
       {
@@ -135,4 +139,27 @@ export function entriesFromProgram(program, session, history) {
     const more = copy.map(([a, b]) => [a, String(Math.min(Number(b) + add, reps[1]))]);
     return { x, s: more, hint: `вес тот же, +${add} ${repsWord(add)} (цель — ${sets} × ${reps[1]})` };
   });
+}
+
+// Active programs (setting 'programs'): { kind: { id, start: null | { d, skip: [ids] } } }.
+// start — when the program was started from Занятие 1: workouts before that date, and
+// those already saved on that date at the moment of start (skip), don't count for it.
+export function parseActives(text) {
+  let v;
+  try { v = JSON.parse(text); } catch { v = null; }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return { gym: { id: PROGRAMS.find((p) => p.kind === 'gym').id, start: null } };
+  const out = {};
+  for (const [kind, a] of Object.entries(v)) {
+    const p = a && getProgram(a.id);
+    if (!p || p.kind !== kind) continue;
+    const ok = a.start && typeof a.start.d === 'string' && Array.isArray(a.start.skip);
+    out[kind] = { id: a.id, start: ok ? { d: a.start.d, skip: a.start.skip.filter((x) => typeof x === 'string') } : null };
+  }
+  return out;
+}
+
+export function afterStart(workouts, start) {
+  if (!start) return workouts;
+  const skip = new Set(start.skip);
+  return workouts.filter((w) => w.d >= start.d && !skip.has(w.id));
 }

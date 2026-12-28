@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"all":"for f in e2e*.mjs; do echo \"== $f\"; node $f \"${TMPDIR:-/tmp}\" || exit 1; done"},"devDependencies":{"puppeteer-core":"23.11.1"}}

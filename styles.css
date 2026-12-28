@@ -88,3 +88,5 @@ textarea.comment { height: 110px; font: inherit; margin-top: 6px; }
 .pending { color: var(--hint); font-weight: 400; font-size: 13px; white-space: nowrap; }
 .top-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .version { text-align: center; color: var(--hint); font-size: 13px; margin: 16px 0; }
+.prog-label { font-weight: 600; }
+.line.prog { color: var(--hint); font-size: 14px; }

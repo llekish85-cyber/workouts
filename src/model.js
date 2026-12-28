@@ -1,4 +1,4 @@
-import { getExercise } from './exercises.js?v=2026.12.23-1';
+import { getExercise } from './exercises.js?v=2026.12.28-1';
 
 export const MAX_VALUE_LENGTH = 4096;
 export const MAX_COMMENT_LENGTH = 500;
@@ -16,6 +16,8 @@ export function pickWorkout(w) {
   const out = { d: w.d, e: w.e };
   if (w.f) out.f = w.f;
   if (w.c) out.c = w.c;
+  if (w.p) out.p = w.p;
+  if (w.n) out.n = w.n;
   return out;
 }
 
@@ -66,6 +68,11 @@ export function validateWorkout(w) {
   }
   if (w.c !== undefined && (typeof w.c !== 'string' || w.c.length > MAX_COMMENT_LENGTH)) {
     return `Комментарий — не длиннее ${MAX_COMMENT_LENGTH} символов`;
+  }
+  for (const k of ['p', 'n']) {
+    if (w[k] !== undefined && (typeof w[k] !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(w[k]))) {
+      return 'Некорректная программа';
+    }
   }
   if (JSON.stringify(pickWorkout(w)).length > MAX_VALUE_LENGTH) {
     return 'Тренировка слишком большая для сохранения — разделите её на две';

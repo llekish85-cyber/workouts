@@ -1,12 +1,13 @@
-import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.23-1';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.23-1';
-import { TEMPLATES } from './templates.js?v=2026.12.23-1';
-import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.23-1';
-import { lineChart } from './chart.js?v=2026.12.23-1';
-import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.23-1';
-import { createStorage, pickBackend } from './storage.js?v=2026.12.23-1';
-import { VERSION } from './version.js?v=2026.12.23-1';
-import { createOfflineStore } from './offline.js?v=2026.12.23-1';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-1';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-1';
+import { TEMPLATES } from './templates.js?v=2026.12.28-1';
+import { PROGRAMS, getProgram, nextSession, entriesFromProgram } from './programs.js?v=2026.12.28-1';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-1';
+import { lineChart } from './chart.js?v=2026.12.28-1';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-1';
+import { createStorage, pickBackend } from './storage.js?v=2026.12.28-1';
+import { VERSION } from './version.js?v=2026.12.28-1';
+import { createOfflineStore } from './offline.js?v=2026.12.28-1';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);
@@ -147,6 +148,7 @@ function cardHtml(w) {
   return `
     <div class="card workout" data-id="${esc(w.id)}">
       <div class="date"><span>${esc(formatDate(w.d))}${w.pending ? ' <span class="pending" title="Сохранено на телефоне, отправится при появлении интернета">⏳ не отправлено</span>' : ''}</span>${ton > 0 ? `<span class="card-ton">${fmtKg(ton)}</span>` : ''}</div>
+      ${w.p ? `<div class="line prog">📋 ${esc(programLabel(w))}</div>` : ''}
       ${w.e.map((en) => `<div class="line"><b>${esc(getExercise(en.x).name)}</b> — ${esc(summarizeEntry(en))}</div>`).join('')}
       ${fb}
     </div>`;
@@ -208,7 +210,7 @@ function renderHistory() {
 function openEditor(id) {
   const src = id ? workouts.find((w) => w.id === id) : null;
   draft = src
-    ? { id: src.id, d: src.d, f: src.f, c: src.c, e: src.e.map((en) => ({ x: en.x, s: en.s.map(([a, b]) => [formatNumber(a), String(b)]) })) }
+    ? { id: src.id, d: src.d, f: src.f, c: src.c, p: src.p, n: src.n, e: src.e.map((en) => ({ x: en.x, s: en.s.map(([a, b]) => [formatNumber(a), String(b)]) })) }
     : { d: todayStr(), e: [] };
   snapshot = JSON.stringify(draft);
   startEditing();
@@ -255,6 +257,10 @@ function renderEditor(error = '') {
     <h1>${draft.id ? 'Тренировка' : 'Новая тренировка'}</h1>
     ${error ? `<div class="error">${esc(error)}</div>` : ''}
     <div class="card date-row"><input type="date" id="date" value="${esc(draft.d)}" max="${todayStr()}"><span id="tonnage" class="tonnage"></span></div>
+    ${draft.p ? `<div class="card prog-label">📋 ${esc(programLabel(draft))}</div>` : `
+    <div class="card">
+      <select id="add-prog"><option value="">Выбрать программу…</option>${PROGRAMS.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} — ${esc(nextSession(p, history).name)}</option>`).join('')}</select>
+    </div>`}
     ${blocks}
     <div class="card">
       <select id="add-tpl"><option value="">+ Занятие…</option>${TEMPLATES.map((t, k) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select>
@@ -268,6 +274,13 @@ function renderEditor(error = '') {
   updateTonnage();
 }
 
+function programLabel(w) {
+  const p = getProgram(w.p);
+  if (!p) return 'Программа';
+  const s = p.sessions.find((x) => x.id === w.n);
+  return s ? `${p.name} · ${s.name}` : p.name;
+}
+
 function updateTonnage() {
   const el = document.getElementById('tonnage');
   if (!el) return;
@@ -277,7 +290,7 @@ function updateTonnage() {
 }
 
 function draftToWorkout() {
-  return { d: draft.d, f: draft.f, c: draft.c, e: draft.e.map((en) => ({ x: en.x, s: en.s.map(([a, b]) => [parseNumber(a), parseNumber(b)]) })) };
+  return { d: draft.d, f: draft.f, c: draft.c, p: draft.p, n: draft.n, e: draft.e.map((en) => ({ x: en.x, s: en.s.map(([a, b]) => [parseNumber(a), parseNumber(b)]) })) };
 }
 
 async function save() {
@@ -559,6 +572,15 @@ app.addEventListener('input', (e) => {
 
 app.addEventListener('change', (e) => {
   if (e.target.id === 'date') return renderEditor();
+  if (e.target.id === 'add-prog' && e.target.value) {
+    const program = getProgram(e.target.value);
+    const history = historyFor(workouts, draft.d, draft.id);
+    const session = nextSession(program, history);
+    draft.p = program.id;
+    draft.n = session.id;
+    draft.e.push(...entriesFromProgram(program, session, history));
+    return renderEditor();
+  }
   if (e.target.id === 'add-tpl' && e.target.value) {
     const history = historyFor(workouts, draft.d, draft.id);
     draft.e.push(...entriesFromTemplate(TEMPLATES[Number(e.target.value)], history));

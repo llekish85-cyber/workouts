@@ -1,23 +1,31 @@
-import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.29-1';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.29-1';
-import { TEMPLATES } from './templates.js?v=2026.12.29-1';
-import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.29-1';
-import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf, parseActives, afterStart, KINDS } from './programs.js?v=2026.12.29-1';
-import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.29-1';
-import { lineChart } from './chart.js?v=2026.12.29-1';
-import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.29-1';
-import { createStorage, pickBackend } from './storage.js?v=2026.12.29-1';
-import { VERSION } from './version.js?v=2026.12.29-1';
-import { createOfflineStore } from './offline.js?v=2026.12.29-1';
-import { BW_MONTHS, monthOf, monthsBack, withEntry, bwSeries, parseBodyWeight } from './bodyweight.js?v=2026.12.29-1';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.29-2';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.29-2';
+import { TEMPLATES } from './templates.js?v=2026.12.29-2';
+import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.29-2';
+import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf, parseActives, afterStart, KINDS } from './programs.js?v=2026.12.29-2';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.29-2';
+import { lineChart } from './chart.js?v=2026.12.29-2';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.29-2';
+import { createStorage, pickBackend } from './storage.js?v=2026.12.29-2';
+import { VERSION } from './version.js?v=2026.12.29-2';
+import { createOfflineStore } from './offline.js?v=2026.12.29-2';
+import { initVk } from './vk.js?v=2026.12.29-2';
+import { BW_MONTHS, monthOf, monthsBack, withEntry, bwSeries, parseBodyWeight } from './bodyweight.js?v=2026.12.29-2';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);
-const storage = createStorage(pickBackend());
+const app = document.getElementById('app');
+// VK Mini App: same app, storage in VK (each user has their own data).
+let vk = null;
+try { vk = await initVk(); } catch (e) {
+  app.innerHTML = '<div class="error">Не удалось подключиться к ВКонтакте. Закройте и откройте приложение ещё раз.</div>';
+  throw e;
+}
+const inVk = Boolean(vk);
+const storage = createStorage(pickBackend(vk));
 const store = createOfflineStore(storage);
 let offline = false;
 let onHistory = false;
-const app = document.getElementById('app');
 const fileInput = document.getElementById('import-file');
 
 if (inTg) {
@@ -666,7 +674,7 @@ async function doExport() {
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
-  if (!inTg) {
+  if (!inTg && !inVk) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(file);
     a.download = name;
@@ -674,7 +682,7 @@ async function doExport() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     return;
   }
-  // Telegram WebView often can't download blobs — show the text to copy.
+  // Telegram / VK WebView often can't download blobs — show the text to copy.
   const box = document.getElementById('export-box');
   box.querySelector('textarea').value = json;
   box.classList.remove('hidden');

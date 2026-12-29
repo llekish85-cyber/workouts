@@ -1,4 +1,4 @@
-import { getExercise } from './exercises.js?v=2026.12.29-1';
+import { getExercise } from './exercises.js?v=2026.12.29-2';
 
 export const MAX_VALUE_LENGTH = 4096;
 export const MAX_COMMENT_LENGTH = 500;
@@ -74,7 +74,8 @@ export function validateWorkout(w) {
       return 'Некорректная программа';
     }
   }
-  if (JSON.stringify(pickWorkout(w)).length > MAX_VALUE_LENGTH) {
+  // Bytes, not characters: VK counts bytes (Cyrillic = 2), Telegram is fine with either.
+  if (new TextEncoder().encode(JSON.stringify(pickWorkout(w))).length > MAX_VALUE_LENGTH) {
     return 'Тренировка слишком большая для сохранения — разделите её на две';
   }
   return null;

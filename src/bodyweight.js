@@ -1,4 +1,4 @@
-import { parseNumber } from './model.js?v=2026.12.29-1';
+import { parseNumber } from './model.js?v=2026.12.29-2';
 
 // Body weight is stored per month in a setting 'bw_YYYY-MM' (key 's_bw_YYYY-MM'),
 // value JSON { day: kg } — at most 31 entries, so it always fits a CloudStorage value.

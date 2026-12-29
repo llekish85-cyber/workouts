@@ -1,4 +1,5 @@
-import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.29-1';
+import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.29-2';
+import { vkBackend } from './vk.js?v=2026.12.29-2';
 
 const PREFIX = 'w_';
 const MAX_KEYS = 1024;
@@ -27,7 +28,8 @@ export function localBackend(ls = globalThis.localStorage) {
   };
 }
 
-export function pickBackend() {
+export function pickBackend(vkBridge) {
+  if (vkBridge) return vkBackend(vkBridge);
   const tg = globalThis.Telegram?.WebApp;
   if (tg?.initData && tg.isVersionAtLeast?.('6.9') && tg.CloudStorage) return tg.CloudStorage;
   return localBackend();

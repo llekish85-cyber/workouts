@@ -113,3 +113,10 @@ button.primary.small { width: auto; padding: 8px 14px; margin: 0; font-size: 15p
 .card.pick-prog { display: flex; justify-content: space-between; align-items: center; width: 100%;
   color: var(--link); font-weight: 600; text-align: left; }
 .card.pick-prog span { color: var(--hint); font-size: 20px; }
+.intro { background: var(--bg); border-radius: 12px; padding: 28px 20px 20px; margin: 8px 0 14px; text-align: center; }
+.intro-icon { font-size: 56px; line-height: 1; margin-bottom: 12px; }
+.intro h1 { margin-bottom: 14px; }
+.intro p { margin: 0 0 10px; color: var(--text); }
+.dots { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hint); opacity: .35; }
+.dot.on { background: var(--btn); opacity: 1; }

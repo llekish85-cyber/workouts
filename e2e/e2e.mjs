@@ -19,6 +19,7 @@ const click = async (sel) => { await page.click(sel); await wait(150); };
 const typeInto = async (sel, v) => { await page.click(sel, { clickCount: 3 }); await page.type(sel, v); };
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
+await page.evaluate(() => localStorage.setItem('s_intro', '1')); await page.reload({ waitUntil: 'networkidle0' });
 check('empty history', (await text()).includes('Пока нет тренировок'));
 
 await click('[data-act=new]');

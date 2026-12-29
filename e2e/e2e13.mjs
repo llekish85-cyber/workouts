@@ -15,7 +15,7 @@ const val = (i, j, k) => page.$eval(sel(i, j, k), (e) => e.value);
 const setVal = async (i, j, k, v) => { await page.click(sel(i, j, k), { clickCount: 3 }); await page.type(sel(i, j, k), v); };
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
-await page.evaluate(() => localStorage.clear());
+await page.evaluate(() => (localStorage.clear(), localStorage.setItem('s_intro', '1')));
 await page.reload({ waitUntil: 'networkidle0' }); await wait(300);
 
 await page.click('[data-act=new]'); await wait(200);

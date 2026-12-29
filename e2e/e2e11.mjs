@@ -14,7 +14,7 @@ const val = (i, j, k) => page.$eval(`input[data-i="${i}"][data-j="${j}"][data-k=
 const row = (x, s) => ({ x, s });
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
-await page.evaluate((w1) => { localStorage.clear(); localStorage.setItem('w_a', JSON.stringify(w1)); },
+await page.evaluate((w1) => { (localStorage.clear(), localStorage.setItem('s_intro', '1')); localStorage.setItem('w_a', JSON.stringify(w1)); },
   { d: '2026-12-18', p: 'fullbody_easy', n: 's1', e: [row('squat_barbell', [[60, 10], [60, 10], [60, 10]])] });
 await page.reload({ waitUntil: 'networkidle0' }); await wait(400);
 check('home: next is Занятие 2', (await text()).includes('▶ Следующая: Занятие 2'));

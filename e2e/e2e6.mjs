@@ -15,7 +15,7 @@ const typeInto = async (sel, v) => { await page.click(sel, { clickCount: 3 }); a
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
 await page.evaluate(() => {
-  localStorage.clear();
+  (localStorage.clear(), localStorage.setItem('s_intro', '1'));
   localStorage.setItem('w_a', JSON.stringify({ d: '2026-12-01', e: [{ x: 'squat_barbell', s: [[50, 10]] }] }));
 });
 await page.reload({ waitUntil: 'networkidle0' }); await wait(200);

@@ -16,7 +16,7 @@ const today = new Date(); const ym = `${today.getFullYear()}-${String(today.getM
 const day = today.getDate();
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
-await page.evaluate(() => localStorage.clear());
+await page.evaluate(() => (localStorage.clear(), localStorage.setItem('s_intro', '1')));
 await page.reload({ waitUntil: 'networkidle0' }); await wait(300);
 
 // weight screen

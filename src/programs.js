@@ -1,5 +1,5 @@
-import { formatNumber, lastEntry } from './model.js?v=2026.12.29-2';
-import { getExercise } from './exercises.js?v=2026.12.29-2';
+import { formatNumber, lastEntry } from './model.js?v=2026.12.29-3';
+import { getExercise } from './exercises.js?v=2026.12.29-3';
 
 // Программы тренировок. Меняются только при пересборке приложения.
 // id программы и занятий не меняйте: они сохраняются в тренировках (поля p и n).

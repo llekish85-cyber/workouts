@@ -15,7 +15,7 @@ const row = (x, s) => ({ x, s });
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
 await page.evaluate((w1, w2, w3) => {
-  localStorage.clear();
+  (localStorage.clear(), localStorage.setItem('s_intro', '1'));
   localStorage.setItem('w_a', JSON.stringify(w1));
   localStorage.setItem('w_b', JSON.stringify(w2));
   localStorage.setItem('w_c', JSON.stringify(w3));

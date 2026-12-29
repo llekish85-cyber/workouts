@@ -13,6 +13,7 @@ const val = (i, j, k) => page.$eval(`input[data-i="${i}"][data-j="${j}"][data-k=
 const typeInto = async (sel, v) => { await page.click(sel, { clickCount: 3 }); await page.type(sel, v); };
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
+await page.evaluate(() => localStorage.setItem('s_intro', '1')); await page.reload({ waitUntil: 'networkidle0' });
 await page.click('[data-act=new]'); await wait(150);
 const hasTpl = Boolean(await page.$('#add-tpl'));
 check('template picker exists', hasTpl);

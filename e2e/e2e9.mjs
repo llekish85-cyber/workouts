@@ -15,7 +15,7 @@ const val = (i, j, k) => page.$eval(`input[data-i="${i}"][data-j="${j}"][data-k=
 const row = (x, s) => ({ x, s });
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
 await page.evaluate((w1, w2) => {
-  localStorage.clear();
+  (localStorage.clear(), localStorage.setItem('s_intro', '1'));
   localStorage.setItem('w_a', JSON.stringify(w1));
   localStorage.setItem('w_b', JSON.stringify(w2));
 }, { d: '2026-12-20', e: [row('squat_barbell', [[60, 10], [60, 10], [60, 10]]), row('bench_press', [[30, 8], [30, 8], [30, 8]]), row('bent_over_row', [[30, 10]]), row('romanian_deadlift', [[50, 12], [50, 12], [50, 12]]), row('lateral_raise', [[5, 15]])] },

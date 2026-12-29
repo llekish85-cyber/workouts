@@ -1,5 +1,5 @@
-import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.29-2';
-import { vkBackend } from './vk.js?v=2026.12.29-2';
+import { validateWorkout, newWorkoutId, pickWorkout } from './model.js?v=2026.12.29-3';
+import { vkBackend } from './vk.js?v=2026.12.29-3';
 
 const PREFIX = 'w_';
 const MAX_KEYS = 1024;

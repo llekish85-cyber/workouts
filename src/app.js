@@ -1,16 +1,16 @@
-import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.29-2';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.29-2';
-import { TEMPLATES } from './templates.js?v=2026.12.29-2';
-import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.29-2';
-import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf, parseActives, afterStart, KINDS } from './programs.js?v=2026.12.29-2';
-import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.29-2';
-import { lineChart } from './chart.js?v=2026.12.29-2';
-import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.29-2';
-import { createStorage, pickBackend } from './storage.js?v=2026.12.29-2';
-import { VERSION } from './version.js?v=2026.12.29-2';
-import { createOfflineStore } from './offline.js?v=2026.12.29-2';
-import { initVk } from './vk.js?v=2026.12.29-2';
-import { BW_MONTHS, monthOf, monthsBack, withEntry, bwSeries, parseBodyWeight } from './bodyweight.js?v=2026.12.29-2';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.29-3';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.29-3';
+import { TEMPLATES } from './templates.js?v=2026.12.29-3';
+import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.29-3';
+import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf, parseActives, afterStart, KINDS } from './programs.js?v=2026.12.29-3';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.29-3';
+import { lineChart } from './chart.js?v=2026.12.29-3';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.29-3';
+import { createStorage, pickBackend } from './storage.js?v=2026.12.29-3';
+import { VERSION } from './version.js?v=2026.12.29-3';
+import { createOfflineStore } from './offline.js?v=2026.12.29-3';
+import { initVk } from './vk.js?v=2026.12.29-3';
+import { BW_MONTHS, monthOf, monthsBack, withEntry, bwSeries, parseBodyWeight } from './bodyweight.js?v=2026.12.29-3';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);
@@ -628,6 +628,70 @@ async function bwSave() {
   renderWeight();
 }
 
+// ---------- intro (first launch, and from settings) ----------
+const INTRO = [
+  { icon: '🏋️', title: 'Записывай тренировки', lines: [
+    'Нажми «+ Новая тренировка», добавь упражнения и впиши вес и повторы.',
+    'Под каждым упражнением — что ты делала в прошлый раз.',
+    'Нет интернета в зале? Тренировка сохранится на телефоне и отправится позже.',
+  ] },
+  { icon: '📋', title: 'Занимайся по программе', lines: [
+    'Внизу тренировки — «📋 Выбрать программу».',
+    'Приложение само подставит следующее занятие и прибавит вес, когда все подходы сделаны на верхнюю границу повторов.',
+    'Можно вести несколько программ сразу: например, зал и бег.',
+  ] },
+  { icon: '📈', title: 'Следи за прогрессом', lines: [
+    '«📈 Прогресс» — графики и рекорды по каждому упражнению.',
+    '«⚖️ Мой вес» — записи веса и график. Вес можно вписать и после тренировки.',
+    'В «⚙️ Настройках» — дни тренировок, резервная копия и это объяснение.',
+  ] },
+];
+let introStep = 0;
+
+function showIntro() {
+  onHistory = false;
+  draft = null;
+  introStep = 0;
+  setEditingGuards(false);
+  setBackButton(null);
+  renderIntro();
+}
+
+function renderIntro() {
+  const s = INTRO[introStep];
+  const last = introStep === INTRO.length - 1;
+  setMainButton(last ? 'Начать' : 'Далее', introNext);
+  app.innerHTML = `
+    <div class="intro">
+      <div class="intro-icon">${s.icon}</div>
+      <h1>${esc(s.title)}</h1>
+      ${s.lines.map((l) => `<p>${esc(l)}</p>`).join('')}
+      <div class="dots">${INTRO.map((_, k) => `<span class="dot${k === introStep ? ' on' : ''}"></span>`).join('')}</div>
+    </div>
+    ${inTg ? '' : `<button class="primary" data-act="intro-next">${last ? 'Начать' : 'Далее'}</button>`}
+    <div class="footer">${last ? '' : '<button class="link" data-act="intro-skip">Пропустить</button>'}</div>`;
+}
+
+function introNext() {
+  if (introStep < INTRO.length - 1) { introStep++; return renderIntro(); }
+  return introDone();
+}
+
+function introDone() {
+  try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* ignore */ }
+  store.setSetting('intro', '1');
+  showHistory();
+}
+
+// Seen once per user: cloud setting (other devices) + local copy (fast start).
+const INTRO_KEY = 'intro_v1';
+async function introSeen() {
+  try { if (localStorage.getItem(INTRO_KEY)) return true; } catch { /* ignore */ }
+  if ((await store.getSetting('intro')) !== '1') return false;
+  try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* ignore */ }
+  return true;
+}
+
 // ---------- settings ----------
 function showSettings() {
   onHistory = false;
@@ -661,6 +725,7 @@ function showSettings() {
         ${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((n, i) => `<button class="day${trainDays.includes(i + 1) ? ' on' : ''}" data-act="day" data-wd="${i + 1}">${n}</button>`).join('')}
       </div>
     </div>
+    <div class="card"><button class="link" data-act="intro">❓ Как это работает</button></div>
     <div class="version">Версия ${esc(VERSION)}</div>
     ${inTg ? '' : '<div class="footer"><button class="link" data-act="back-home">← Назад</button></div>'}`;
 }
@@ -712,6 +777,9 @@ app.addEventListener('click', async (e) => {
   switch (btn.dataset.act) {
     case 'new': return openEditor();
     case 'settings': return showSettings();
+    case 'intro': return showIntro();
+    case 'intro-next': return introNext();
+    case 'intro-skip': return introDone();
     case 'weight': return showWeight();
     case 'bw-save': return bwSave();
     case 'bw-del': {
@@ -846,5 +914,5 @@ if (saved) {
   });
   startEditing();
 } else {
-  showHistory();
+  introSeen().then((seen) => (seen ? showHistory() : showIntro()));
 }

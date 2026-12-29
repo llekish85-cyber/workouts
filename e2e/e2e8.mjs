@@ -17,7 +17,7 @@ const setVal = async (i, j, k, v) => { await page.click(sel(i, j, k), { clickCou
 const fillEmpty = async (v) => { for (const inp of await page.$$('#app input[data-k]')) if (!(await inp.evaluate((e) => e.value))) await inp.type(v); };
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
-await page.evaluate(() => localStorage.clear());
+await page.evaluate(() => (localStorage.clear(), localStorage.setItem('s_intro', '1')));
 await page.reload({ waitUntil: 'networkidle0' }); await wait(200);
 
 await page.click('[data-act=new]'); await wait(150); await page.click('[data-act=pick-prog]'); await wait(150);

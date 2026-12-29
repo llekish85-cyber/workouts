@@ -13,7 +13,7 @@ const has = (sel) => page.$(sel).then(Boolean);
 const text = () => page.$eval('#app', (e) => e.innerText);
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
-await page.evaluate(() => localStorage.clear());
+await page.evaluate(() => (localStorage.clear(), localStorage.setItem('s_intro', '1')));
 await page.reload({ waitUntil: 'networkidle0' });
 
 check('file picker accepts any file', !(await page.$eval('#import-file', (e) => e.hasAttribute('accept'))));

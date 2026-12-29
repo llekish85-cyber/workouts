@@ -32,7 +32,7 @@ await page.evaluateOnNewDocument(() => {
 });
 const URL = 'http://localhost:8000/?vk_app_id=123&vk_user_id=1&sign=abc';
 await page.goto(URL, { waitUntil: 'networkidle0' });
-await page.evaluate(() => localStorage.clear());
+await page.evaluate(() => (localStorage.clear(), localStorage.setItem('s_intro', '1'), localStorage.setItem('vkfake', JSON.stringify({ s_intro: '1' }))));
 await page.reload({ waitUntil: 'networkidle0' }); await wait(400);
 
 check('VK init sent', await page.evaluate(() => window.vkCalls.includes('VKWebAppInit')));

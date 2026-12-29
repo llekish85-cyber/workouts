@@ -15,7 +15,7 @@ const norm = (s) => s.replace(/[\u00a0\u202f]/g, ' ');
 
 await page.goto('http://localhost:8000/', { waitUntil: 'networkidle0' });
 const ym = await page.evaluate(() => {
-  localStorage.clear();
+  (localStorage.clear(), localStorage.setItem('s_intro', '1'));
   const t = new Date(); const ym = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
   localStorage.setItem('w_a', JSON.stringify({ d: `${ym}-04`, e: [{ x: 'squat_barbell', s: [[60, 10], [70, 8]] }, { x: 'run', s: [[10, 30]] }] }));
   localStorage.setItem('w_b', JSON.stringify({ d: `${ym}-04`, e: [{ x: 'bench_press', s: [[40, 8]] }] }));

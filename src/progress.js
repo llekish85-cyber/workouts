@@ -1,5 +1,5 @@
-import { EXERCISES, getExercise } from './exercises.js?v=2026.12.28-9';
-import { formatNumber, entryTonnage, entryMaxWeight, lastEntry } from './model.js?v=2026.12.28-9';
+import { EXERCISES, getExercise } from './exercises.js?v=2026.12.29-1';
+import { formatNumber, entryTonnage, entryMaxWeight, lastEntry } from './model.js?v=2026.12.29-1';
 
 const round1 = (v) => Math.round(v * 10) / 10;
 const shortDate = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;

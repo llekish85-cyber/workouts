@@ -110,3 +110,6 @@ button.primary.small { width: auto; padding: 8px 14px; margin: 0; font-size: 15p
 .bw-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--bg2); }
 .bw-item span { flex: 1; color: var(--hint); font-size: 14px; }
 .hint { color: var(--hint); font-weight: 400; font-size: 14px; }
+.card.pick-prog { display: flex; justify-content: space-between; align-items: center; width: 100%;
+  color: var(--link); font-weight: 600; text-align: left; }
+.card.pick-prog span { color: var(--hint); font-size: 20px; }

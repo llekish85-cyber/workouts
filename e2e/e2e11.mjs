@@ -19,7 +19,7 @@ await page.evaluate((w1) => { localStorage.clear(); localStorage.setItem('w_a', 
 await page.reload({ waitUntil: 'networkidle0' }); await wait(400);
 check('home: next is Занятие 2', (await text()).includes('▶ Следующая: Занятие 2'));
 
-await page.click('[data-act=new]'); await wait(200);
+await page.click('[data-act=new]'); await wait(200); await page.click('[data-act=pick-prog]'); await wait(150);
 let t = await text();
 check('programs card shows active', t.includes('✅ Фуллбоди лёгкий старт') && t.includes('дальше: Занятие 2'));
 check('restart button for active', t.includes('Начать сначала'));

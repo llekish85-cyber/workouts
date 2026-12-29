@@ -179,3 +179,37 @@ test('after a fresh start: next is Занятие 1 and weights are empty', () =
   assert.equal(nextSession(P, since).name, 'Занятие 1');
   assert.equal(entriesFromProgram(P, s1(), since)[0].s[0][0], '');
 });
+
+const RUN = getProgram('run_test');
+
+test('test running program: kind run, three sessions of running', () => {
+  assert.ok(RUN);
+  assert.equal(RUN.kind, 'run');
+  assert.equal(RUN.sessions.length, 3);
+  for (const s of RUN.sessions) for (const i of s.items) assert.equal(getExercise(i.x).type, 'cardio');
+});
+
+const runW = (id, d, n, s) => ({ id, d, p: 'run_test', n, e: [{ x: 'run', s }] });
+
+test('run first time: speed empty, minutes from lower bound, cardio wording', () => {
+  const en = entriesFromProgram(RUN, RUN.sessions[0], [])[0];
+  assert.deepEqual(en.s, [['', '20']]);
+  assert.equal(en.hint, 'первый раз — впиши скорость, цель 1 × 20–30 мин');
+});
+
+test('run not at the top: same speed, +2 min', () => {
+  const en = entriesFromProgram(RUN, RUN.sessions[0], [runW('a', '2026-12-20', 's1', [[8, 20]])])[0];
+  assert.deepEqual(en.s, [['8', '22']]);
+  assert.equal(en.hint, 'скорость та же, +2 мин (цель — 1 × 30 мин)');
+});
+
+test('run at the top: +0,5 km/h, minutes back to lower bound', () => {
+  const en = entriesFromProgram(RUN, RUN.sessions[0], [runW('a', '2026-12-20', 's1', [[8, 30]])])[0];
+  assert.deepEqual(en.s, [['8,5', '20']]);
+  assert.equal(en.hint, '+0,5 км/ч: в прошлый раз все 1 × 30 мин');
+});
+
+test('gym and run programs are active in parallel', () => {
+  const a = { gym: { id: 'fullbody_easy', start: null }, run: { id: 'run_test', start: null } };
+  assert.deepEqual(parseActives(JSON.stringify(a)), a);
+});

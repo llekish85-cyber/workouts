@@ -1,5 +1,5 @@
-import { formatNumber, lastEntry } from './model.js?v=2026.12.28-9';
-import { getExercise } from './exercises.js?v=2026.12.28-9';
+import { formatNumber, lastEntry } from './model.js?v=2026.12.29-1';
+import { getExercise } from './exercises.js?v=2026.12.29-1';
 
 // Программы тренировок. Меняются только при пересборке приложения.
 // id программы и занятий не меняйте: они сохраняются в тренировках (поля p и n).
@@ -60,6 +60,18 @@ export const PROGRAMS = [
       },
     ],
   },
+  {
+    // Тестовая. Для бега «вес» — скорость (км/ч), «повторы» — минуты.
+    id: 'run_test',
+    name: 'Бег: тестовая',
+    kind: 'run',
+    progression: { type: 'linear', repStep: 2 },
+    sessions: [
+      { id: 's1', name: 'Лёгкий бег', items: [{ x: 'run', sets: 1, reps: [20, 30], step: 0.5 }] },
+      { id: 's2', name: 'Интервалы', items: [{ x: 'run', sets: 4, reps: [2, 4], step: 0.5 }] },
+      { id: 's3', name: 'Длинный бег', items: [{ x: 'run', sets: 1, reps: [30, 45], step: 0.5 }] },
+    ],
+  },
 ];
 
 export const getProgram = (id) => PROGRAMS.find((p) => p.id === id) ?? null;
@@ -109,14 +121,18 @@ export function entriesFromProgram(program, session, history) {
   return session.items.map((item) => {
     const { x, sets, reps } = item;
     const prev = lastEntry(x, mine);
+    const cardio = getExercise(x).type === 'cardio';
+    const W = cardio ? { what: 'скорость', unit: 'км/ч', same: 'скорость та же' } : { what: 'вес', unit: 'кг', same: 'вес тот же' };
+    const repsTxt = (n) => (cardio ? `${n} мин` : `${n} ${repsWord(n)}`);
+    const goal = (r) => (cardio ? `${r} мин` : `${r}`);
     if (!prev) {
       const bw = getExercise(x).bodyweight;
       return {
         x,
         s: Array.from({ length: sets }, () => [bw ? '0' : '', reps ? String(reps[0]) : '']),
-        hint: bw || getExercise(x).type === 'cardio'
+        hint: bw || (cardio && !reps)
           ? 'первый раз в программе'
-          : `первый раз — впиши вес${reps ? `, цель ${sets} × ${rangeText(reps)}` : ''}`,
+          : `первый раз — впиши ${W.what}${reps ? `, цель ${sets} × ${goal(rangeText(reps))}` : ''}`,
       };
     }
     const copy = Array.from({ length: sets }, (_, i) => {
@@ -131,13 +147,13 @@ export function entriesFromProgram(program, session, history) {
       return {
         x,
         s: Array.from({ length: sets }, () => [formatNumber(base + step), String(reps[0])]),
-        hint: `+${formatNumber(step)} кг: в прошлый раз все ${sets} × ${reps[1]}`,
+        hint: `+${formatNumber(step)} ${W.unit}: в прошлый раз все ${sets} × ${goal(reps[1])}`,
       };
     }
     // Weight stays: +repStep reps in every set, up to the top of the range.
     const add = program.progression.repStep ?? 1;
     const more = copy.map(([a, b]) => [a, String(Math.min(Number(b) + add, reps[1]))]);
-    return { x, s: more, hint: `вес тот же, +${add} ${repsWord(add)} (цель — ${sets} × ${reps[1]})` };
+    return { x, s: more, hint: `${W.same}, +${repsTxt(add)} (цель — ${sets} × ${goal(reps[1])})` };
   });
 }
 

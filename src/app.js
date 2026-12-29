@@ -1,15 +1,15 @@
-import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.28-9';
-import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.28-9';
-import { TEMPLATES } from './templates.js?v=2026.12.28-9';
-import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.28-9';
-import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf, parseActives, afterStart, KINDS } from './programs.js?v=2026.12.28-9';
-import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.28-9';
-import { lineChart } from './chart.js?v=2026.12.28-9';
-import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.28-9';
-import { createStorage, pickBackend } from './storage.js?v=2026.12.28-9';
-import { VERSION } from './version.js?v=2026.12.28-9';
-import { createOfflineStore } from './offline.js?v=2026.12.28-9';
-import { BW_MONTHS, monthOf, monthsBack, withEntry, bwSeries, parseBodyWeight } from './bodyweight.js?v=2026.12.28-9';
+import { EXERCISES, GROUPS, getExercise } from './exercises.js?v=2026.12.29-1';
+import { parseNumber, formatNumber, summarizeEntry, entriesFromTemplate, workoutTonnage, FEELINGS, MAX_COMMENT_LENGTH } from './model.js?v=2026.12.29-1';
+import { TEMPLATES } from './templates.js?v=2026.12.29-1';
+import { parseDays, nextPlannedDate, plannedDates, formatPlanned } from './schedule.js?v=2026.12.29-1';
+import { PROGRAMS, getProgram, nextSession, entriesFromProgram, sessionOf, parseActives, afterStart, KINDS } from './programs.js?v=2026.12.29-1';
+import { historyFor, prevHint, findRecords, exerciseSeries, exercisesWithData } from './progress.js?v=2026.12.29-1';
+import { lineChart } from './chart.js?v=2026.12.29-1';
+import { monthGrid, monthTitle, workoutsOnDays } from './calendar.js?v=2026.12.29-1';
+import { createStorage, pickBackend } from './storage.js?v=2026.12.29-1';
+import { VERSION } from './version.js?v=2026.12.29-1';
+import { createOfflineStore } from './offline.js?v=2026.12.29-1';
+import { BW_MONTHS, monthOf, monthsBack, withEntry, bwSeries, parseBodyWeight } from './bodyweight.js?v=2026.12.29-1';
 
 const tg = window.Telegram?.WebApp;
 const inTg = Boolean(tg?.initData);
@@ -308,39 +308,77 @@ function renderEditor(error = '') {
     <div class="card date-row"><input type="date" id="date" value="${esc(draft.d)}" max="${todayStr()}"><span id="tonnage" class="tonnage"></span></div>
     ${draft.p ? `<div class="card prog-label">📋 ${esc(programLabel(draft))}</div>` : ''}
     ${blocks}
-    ${draft.p ? '' : programsHtml(history)}
     <div class="card">
       <select id="add-tpl"><option value="">+ Занятие…</option>${TEMPLATES.map((t, k) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select>
     </div>
     <div class="card">
       <select id="add-ex"><option value="">+ Добавить упражнение…</option>${options}</select>
     </div>
+    <button class="card pick-prog" data-act="pick-prog">📋 Выбрать программу<span>›</span></button>
     ${inTg ? '' : '<button class="primary" data-act="save">Сохранить</button>'}
     ${draft.id ? '<div class="footer"><button class="link" data-act="repeat">↻ Повторить сегодня</button><button class="danger" data-act="del-workout">Удалить тренировку</button></div>' : ''}
     ${inTg ? '' : '<div class="footer"><button class="link" data-act="back">← Назад</button></div>'}`;
   updateTonnage();
 }
 
-function programsHtml(history) {
-  const groups = Object.entries(KINDS).map(([kind, label]) => {
-    const list = PROGRAMS.filter((p) => p.kind === kind);
-    if (!list.length) return '';
-    const rows = list.map((p) => {
-      const on = isActive(p);
-      const next = nextSession(p, forProgram(p, history));
-      return `
-      <div class="prog-row${on ? ' active' : ''}">
-        <div class="prog-name">${on ? '✅ ' : ''}${esc(p.name)}</div>
-        ${on ? `<div class="total">активная · дальше: ${esc(next.name)}</div>` : ''}
+// ---------- programs screen (from the editor) ----------
+function showPrograms() {
+  setEditingGuards(true);
+  setBackButton(backToEditor);
+  setMainButton(null);
+  const history = historyFor(workouts, draft.d, draft.id);
+  const cur = activePrograms();
+  const curHtml = cur.map((p) => {
+    const next = nextSession(p, forProgram(p, history));
+    return `
+      <div class="prog-row active">
+        <div class="prog-name">✅ ${esc(p.name)}</div>
+        <div class="total">${esc(KINDS[p.kind])} · дальше: ${esc(next.name)}</div>
         <div class="prog-btns">
-          ${on ? `<button class="primary small" data-act="prog-next" data-p="${esc(p.id)}">▶ ${esc(next.name)}</button>` : ''}
-          <button class="link" data-act="prog-start" data-p="${esc(p.id)}">${on ? 'Начать сначала' : 'Старт'}</button>
+          <button class="primary small" data-act="prog-next" data-p="${esc(p.id)}">▶ ${esc(next.name)}</button>
+          <button class="link" data-act="prog-start" data-p="${esc(p.id)}">Начать сначала</button>
         </div>
       </div>`;
-    }).join('');
-    return `<div class="prog-kind">${esc(label)}</div>${rows}`;
   }).join('');
-  return `<div class="card"><div class="chart-title">Программы</div>${groups}</div>`;
+  const others = Object.entries(KINDS).map(([kind, label]) => {
+    const list = PROGRAMS.filter((p) => p.kind === kind && !isActive(p));
+    if (!list.length) return '';
+    const busy = actives[kind] && getProgram(actives[kind].id);
+    return `<div class="prog-kind">${esc(label)}</div>` + list.map((p) => `
+      <div class="prog-row">
+        <div class="prog-name">${esc(p.name)}</div>
+        <div class="total">${p.sessions.map((x) => esc(x.name)).join(' · ')}${busy ? ` — заменит «${esc(busy.name)}»` : ''}</div>
+        <div class="prog-btns"><button class="link" data-act="prog-start" data-p="${esc(p.id)}">Старт с первого занятия</button></div>
+      </div>`).join('');
+  }).join('');
+  app.innerHTML = `
+    <h1>Программы</h1>
+    <div class="card"><div class="chart-title">Текущие</div>${curHtml || '<div class="total">Пока нет активной программы</div>'}</div>
+    ${others ? `<div class="card"><div class="chart-title">Выбрать ещё программу</div>${others}</div>` : ''}
+    ${inTg ? '' : '<div class="footer"><button class="link" data-act="to-editor">← К тренировке</button></div>'}`;
+}
+
+function backToEditor() {
+  setBackButton(goBack);
+  setMainButton('Сохранить', save);
+  renderEditor();
+}
+
+// The workout belongs to one program session: replace what's already in it (after asking).
+async function takeSession(program, question) {
+  const filled = draft.e.length > 0;
+  const q = question ? `${question}${filled ? ' Упражнения, которые уже в тренировке, заменятся.' : ''}`
+    : filled ? `В тренировке уже есть упражнения. Заменить их на «${nextSession(program, forProgram(program, historyFor(workouts, draft.d, draft.id))).name}»?` : '';
+  if (q && !(await confirmMsg(q))) return false;
+  draft.e = [];
+  return true;
+}
+
+async function nextFromProgram(id) {
+  const program = getProgram(id);
+  if (!(await takeSession(program))) return;
+  applyProgram(program);
+  backToEditor();
 }
 
 async function startProgram(id) {
@@ -352,11 +390,11 @@ async function startProgram(id) {
     : current
       ? `Начать новую программу «${program.name}»? Она заменит «${current.name}». ${tail}`
       : `Начать новую программу «${program.name}»? ${tail}`;
-  if (!(await confirmMsg(q))) return;
+  if (!(await takeSession(program, q))) return;
   const skip = workouts.filter((w) => w.d === draft.d && w.id !== draft.id).map((w) => w.id);
   actives = { ...actives, [program.kind]: { id, start: { d: draft.d, skip } } };
   applyProgram(program);
-  renderEditor();
+  backToEditor();
   await store.setSetting('programs', JSON.stringify(actives));
 }
 
@@ -683,7 +721,9 @@ app.addEventListener('click', async (e) => {
     case 'fb-done': return feedbackDone();
     case 'fb-skip': return showHistory();
     case 'tab-list': tab = 'list'; return renderHistory();
-    case 'prog-next': applyProgram(getProgram(btn.dataset.p)); return renderEditor();
+    case 'prog-next': return nextFromProgram(btn.dataset.p);
+    case 'pick-prog': return showPrograms();
+    case 'to-editor': return backToEditor();
     case 'prog-start': return startProgram(btn.dataset.p);
     case 'next': {
       openEditor();
